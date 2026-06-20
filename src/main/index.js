@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerProductHandlers } from '../../electron/ipc/productIPC.js';
 import { registerSaleHandlers } from '../../electron/ipc/saleIPC.js';
+import { registerAuthHandlers } from '../../electron/ipc/authIPC.js';
 
 function createWindow() {
   // Create the browser window.
@@ -14,10 +15,11 @@ function createWindow() {
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join( 'C:\\Users\\User\\Desktop\\projects\\my-store-tracker\\out\\preload\\index.mjs'),
       sandbox: false
     }
   })
+  mainWindow.webContents.openDevTools();
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -37,6 +39,7 @@ function createWindow() {
   }
   registerProductHandlers();
 registerSaleHandlers();
+registerAuthHandlers();
 }
 
 // This method will be called when Electron has finished
@@ -55,7 +58,7 @@ app.whenReady().then(() => {
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
-
+  
   createWindow()
 
   app.on('activate', function () {

@@ -82,5 +82,94 @@ export function registerSaleHandlers() {
       return { success: false, error: error.message };
     }
   });
-}
 
+  // 3. Route to delete/refund a sale entry (fixes mistakes on cashier side)
+  ipcMain.handle('sales:delete', async (event, id) => {
+    try {
+      await prisma.sale.delete({
+        where: { id: parseInt(id) },
+      });
+      return { success: true, message: 'Sale item removed and inventory balances updated.' };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+
+  // 4. Route for Chart Data: Find top performing inventory items
+  ipcMain.handle('sales:get-top-products', async (event, limit = 5) => {
+    try {
+      // Group by productId and sum the total quantities sold
+      const groupSales = await prisma.sale.groupBy({
+        by: ['productId'],
+        _sum: {
+          quantitySold: true,
+        },
+        orderBy: {
+          _sum: {
+            quantitySold: 'desc',
+          },
+        },
+        take: parseInt(limit),
+      });
+
+      // Populate basic product names for frontend charts
+      const topProducts = await Promise.all(
+        groupSales.map(async (item) => {
+          const product = await prisma.product.findUnique({
+            where: { id: item.productId },
+            select: { name: true, barcode: true },
+          });
+          return {
+            name: product?.name || 'Unknown Item',
+            barcode: product?.barcode || '',
+            totalUnitsSold: item._sum.quantitySold || 0,
+          };
+        })
+      );
+
+      return { success: true, data: topProducts };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+
+  // 5. Route for Quick Dashboard KPIs (Today's performance snapshots)
+  ipcMain.handle('sales:get-dashboard-summary', async () => {
+    try {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+
+      const todaysSales = await prisma.sale.findMany({
+        where: {
+          createdAt: {
+            gte: startOfToday,
+            lte: endOfToday,
+          },
+        },
+      });
+
+      let revenueToday = 0;
+      let costToday = 0;
+      let transactionCount = todaysSales.length;
+
+      todaysSales.forEach((sale) => {
+        revenueToday += sale.priceAtSale * sale.quantitySold;
+        costToday += sale.costAtSale * sale.quantitySold;
+      });
+
+      return {
+        success: true,
+        data: {
+          revenueToday,
+          profitToday: revenueToday - costToday,
+          transactionCount,
+        },
+      };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+}

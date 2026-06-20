@@ -25,3 +25,10 @@ model Sale {
   createdAt    DateTime @default(now()) 
   product      Product  @relation(fields: [productId], references: [id])
 }
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String   // This will store a secure, encrypted hash—never plain text!
+  createdAt DateTime @default(now())
+}

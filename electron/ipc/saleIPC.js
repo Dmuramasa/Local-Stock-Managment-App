@@ -3,40 +3,101 @@ import { ipcMain } from 'electron';
 import prisma from '../database/client.js';
 
 export function registerSaleHandlers() {
-  // 1. Route to log a new sale (takes product ID and quantity)
-  ipcMain.handle('sales:log', async (event, { productId, quantitySold }) => {
+  
+  // 1. Route to log an entire checkout cart at once
+  ipcMain.handle('sales:log', async (event, cartItems) => {
     try {
-      // Look up the product to get current prices for the snapshot
-      const product = await prisma.product.findUnique({
-        where: { id: parseInt(productId) },
-      });
-
-      if (!product) {
-        return { success: false, error: 'Product not found' };
+      // Expecting cartItems array format: [{ productId: 1, bottleId: 2, quantitySold: 2 }, ...]
+      if (!cartItems || cartItems.length === 0) {
+        return { success: false, error: 'Cannot process an empty cart' };
       }
 
-      const newSale = await prisma.sale.create({
-        data: {
-          productId: product.id,
-          quantitySold: parseInt(quantitySold),
-          priceAtSale: product.sellingPrice, // Snapshot price!
-          costAtSale: product.buyingCost,    // Snapshot cost!
-        },
+      // Execute everything inside a transaction so stock and invoices match perfectly
+      const result = await prisma.$transaction(async (tx) => {
+        let globalCartRevenue = 0;
+        let globalCartCost = 0;
+        const itemsToCreate = [];
+
+        for (const item of cartItems) {
+          const product = await tx.product.findUnique({ where: { id: parseInt(item.productId) } });
+          const bottle = await tx.bottle.findUnique({ where: { id: parseInt(item.bottleId) } });
+
+          if (!product) throw new Error(`Perfume concentrate profile ID ${item.productId} not found`);
+          if (!bottle) throw new Error(`Bottle model setup ID ${item.bottleId} not found`);
+
+          const qty = parseInt(item.quantitySold) || 1;
+
+          // --- PERFUME MIX LABORATORY MATH CALCULATION ENGINE ---
+          const totalVolumeInBatch = bottle.capacityMl * qty;
+          const pureOilVolumeNeeded = totalVolumeInBatch * (bottle.oilPercentage / 100);
+          const alcoholVolumeNeeded = totalVolumeInBatch - pureOilVolumeNeeded;
+
+          // Check inventory levels before mixing
+          if (product.stockMl < pureOilVolumeNeeded) {
+            throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
+          }
+
+          // Flat base rate for compounding alcohol per ML (e.g., 0.5 DA)
+          const ALCOHOL_COST_PER_ML = 0.5;
+
+          const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
+          const totalAlcoholCost = alcoholVolumeNeeded * ALCOHOL_COST_PER_ML;
+          const totalEmptyGlassCost = bottle.bottleCost * qty;
+
+          // Unit financial snapshots for this specific line item
+          const unitCost = (totalEmptyGlassCost + totalAlcoholCost + totalOilCost) / qty;
+          const unitPrice = bottle.baseRetailPrice * product.priceMultiplier;
+
+          // Increment totals for the parent invoice record
+          globalCartCost += (unitCost * qty);
+          globalCartRevenue += (unitPrice * qty);
+
+          // Build item creation payload array
+          itemsToCreate.push({
+            productId: product.id,
+            bottleId: bottle.id,
+            quantitySold: qty,
+            priceAtSale: unitPrice,
+            costAtSale: unitCost,
+          });
+
+          // Deduct the mixed perfume fluid out of stock levels
+          await tx.product.update({
+            where: { id: product.id },
+            data: { stockMl: { decrement: pureOilVolumeNeeded } },
+          });
+        }
+
+        // --- THE ATOMIC CREATE STEP ---
+        // This registers the master invoice and branches out the nested SaleItem rows simultaneously
+        const finalInvoice = await tx.sale.create({
+          data: {
+            totalRevenue: globalCartRevenue,
+            totalCost: globalCartCost,
+            items: {
+              create: itemsToCreate // Injects records straight down to the SaleItem table
+            }
+          },
+          include: {
+            items: { include: { product: true, bottle: true } }
+          }
+        });
+
+        return finalInvoice;
       });
 
-      return { success: true, data: newSale };
+      return { success: true, data: result };
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
 
-  // 2. Route to get a filtered report (for Dashboard and Sales Log)
+  // 2. Route to get a filtered invoice report ledger
   ipcMain.handle('sales:get-report', async (event, filters = {}) => {
     try {
       const { startDate, endDate, productId } = filters;
       let whereClause = {};
 
-      // Apply Date Filters if provided
       if (startDate && endDate) {
         whereClause.createdAt = {
           gte: new Date(startDate),
@@ -44,28 +105,30 @@ export function registerSaleHandlers() {
         };
       }
 
-      // Apply specific Product Filter if provided
+      // Deep cross-reference match to see if the target oil product was chosen inside the cart array lines
       if (productId) {
-        whereClause.productId = parseInt(productId);
+        whereClause.items = {
+          some: { productId: parseInt(productId) }
+        };
       }
 
-      // Fetch matching sales from SQLite
       const sales = await prisma.sale.findMany({
         where: whereClause,
-        include: { product: true },
+        include: {
+          items: {
+            include: { product: true, bottle: true }
+          }
+        },
         orderBy: { createdAt: 'desc' },
       });
 
-      // Calculate Net Benefits on the fly
       let totalRevenue = 0;
       let totalCost = 0;
 
       sales.forEach((sale) => {
-        totalRevenue += sale.priceAtSale * sale.quantitySold;
-        totalCost += sale.costAtSale * sale.quantitySold;
+        totalRevenue += sale.totalRevenue;
+        totalCost += sale.totalCost;
       });
-
-      const netBenefit = totalRevenue - totalCost;
 
       return {
         success: true,
@@ -74,7 +137,7 @@ export function registerSaleHandlers() {
           analytics: {
             totalRevenue,
             totalCost,
-            netBenefit,
+            netBenefit: totalRevenue - totalCost,
           },
         },
       };
@@ -83,36 +146,48 @@ export function registerSaleHandlers() {
     }
   });
 
-  // 3. Route to delete/refund a sale entry (fixes mistakes on cashier side)
-  ipcMain.handle('sales:delete', async (event, id) => {
+  // 3. Route to refund an entire cart transaction row (Safely Restores Stock Volume)
+  ipcMain.handle('sales:delete', async (event, saleId) => {
     try {
-      await prisma.sale.delete({
-        where: { id: parseInt(id) },
+      await prisma.$transaction(async (tx) => {
+        const sale = await tx.sale.findUnique({
+          where: { id: parseInt(saleId) },
+          include: { items: { include: { bottle: true } } }
+        });
+
+        if (!sale) throw new Error('Sale invoice registry not found.');
+
+        // Loop through all items inside the invoice cart and calculate the exact fluid to put back
+        for (const item of sale.items) {
+          const pureOilToReturn = (item.bottle.capacityMl * (item.bottle.oilPercentage / 100)) * item.quantitySold;
+
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stockMl: { increment: pureOilToReturn } },
+          });
+        }
+
+        // OnDelete: Cascade rule in your schema handles dropping the sub item lines automatically
+        await tx.sale.delete({ where: { id: sale.id } });
       });
-      return { success: true, message: 'Sale item removed and inventory balances updated.' };
+
+      return { success: true, message: 'Cart layout refunded. Materials returned to inventory stock.' };
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
 
-  // 4. Route for Chart Data: Find top performing inventory items
+  // 4. Route for Chart Data: Find top-performing scents based on cart sales
   ipcMain.handle('sales:get-top-products', async (event, limit = 5) => {
     try {
-      // Group by productId and sum the total quantities sold
-      const groupSales = await prisma.sale.groupBy({
+      // Group items via the SaleItem structural definition table directly
+      const groupSales = await prisma.saleItem.groupBy({
         by: ['productId'],
-        _sum: {
-          quantitySold: true,
-        },
-        orderBy: {
-          _sum: {
-            quantitySold: 'desc',
-          },
-        },
+        _sum: { quantitySold: true },
+        orderBy: { _sum: { quantitySold: 'desc' } },
         take: parseInt(limit),
       });
 
-      // Populate basic product names for frontend charts
       const topProducts = await Promise.all(
         groupSales.map(async (item) => {
           const product = await prisma.product.findUnique({
@@ -120,7 +195,7 @@ export function registerSaleHandlers() {
             select: { name: true, barcode: true },
           });
           return {
-            name: product?.name || 'Unknown Item',
+            name: product?.name || 'Unknown Scent',
             barcode: product?.barcode || '',
             totalUnitsSold: item._sum.quantitySold || 0,
           };
@@ -133,7 +208,7 @@ export function registerSaleHandlers() {
     }
   });
 
-  // 5. Route for Quick Dashboard KPIs (Today's performance snapshots)
+  // 5. Route for Dashboard KPIs (Today's global structural calculations)
   ipcMain.handle('sales:get-dashboard-summary', async () => {
     try {
       const startOfToday = new Date();
@@ -153,11 +228,10 @@ export function registerSaleHandlers() {
 
       let revenueToday = 0;
       let costToday = 0;
-      let transactionCount = todaysSales.length;
 
       todaysSales.forEach((sale) => {
-        revenueToday += sale.priceAtSale * sale.quantitySold;
-        costToday += sale.costAtSale * sale.quantitySold;
+        revenueToday += sale.totalRevenue;
+        costToday += sale.totalCost;
       });
 
       return {
@@ -165,7 +239,7 @@ export function registerSaleHandlers() {
         data: {
           revenueToday,
           profitToday: revenueToday - costToday,
-          transactionCount,
+          transactionCount: todaysSales.length,
         },
       };
     } catch (error) {

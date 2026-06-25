@@ -1,98 +1,75 @@
 <script setup>
 import { ref } from 'vue'
-import LoginView from './components/Login.vue'
-import ProductManager from './components/pages/Products.vue'
-import SalesDashboard from './components/pages/Sales.vue'
+import PosView from './components/PosView.vue'
+import CatalogView from './components/CatalogView.vue'
+import DashboardView from './components/DashboardView.vue'
 
-// Core application state
-const isLoggedIn = ref(false)
-const currentView = ref('products') // Active view tracker: 'products' or 'sales'
-
-// Callback handler when LoginView component authorizes successfully
-const handleLoginSuccess = () => {
-  isLoggedIn.value = true
-}
-
-// Clear current session parameters and lock down structural panels
-const logout = () => {
-  isLoggedIn.value = false
-  currentView.value = 'products' // Revert to catalog view default on lock
-}
+// Reactive state tracking the active page view row
+const currentView = ref('pos')
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 flex flex-col justify-center">
+  <div class="flex h-screen w-screen bg-[#161615] text-slate-200 font-sans overflow-hidden">
     
-    <div v-if="!isLoggedIn" class="w-full py-12 sm:px-6 lg:px-8">
-      <LoginView @login-success="handleLoginSuccess" />
-    </div>
-
-    <div v-else class="w-full h-screen flex overflow-hidden">
-      
-      <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 border-r border-slate-800 shadow-xl">
-        <div>
-          <div class="p-5 border-b border-slate-800 bg-slate-950 flex items-center gap-3">
-            <span class="text-xl">📦</span>
-            <div>
-              <h2 class="font-bold text-white tracking-wide text-sm">Store Tracker</h2>
-              <span class="text-[10px] uppercase font-bold tracking-widest text-emerald-400">Database Secure</span>
-            </div>
-          </div>
-
-          <nav class="p-4 space-y-1">
-            <button 
-              @click="currentView = 'products'"
-              type="button"
-              :class="[
-                'w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-150',
-                currentView === 'products' 
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/20 font-semibold' 
-                  : 'hover:bg-slate-800 hover:text-slate-100'
-              ]"
-            >
-              <span class="text-base">📋</span>
-              <span>Inventory Products</span>
-            </button>
-
-            <button 
-              @click="currentView = 'sales'"
-              type="button"
-              :class="[
-                'w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-150',
-                currentView === 'sales' 
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/20 font-semibold' 
-                  : 'hover:bg-slate-800 hover:text-slate-100'
-              ]"
-            >
-              <span class="text-base">📊</span>
-              <span>Sales Registers</span>
-            </button>
-          </nav>
+    <aside class="w-64 bg-[#1c1c1a] border-r border-[#2b2b28] flex flex-col justify-between p-5 select-none">
+      <div class="space-y-6">
+        <div class="px-2 py-1">
+          <h2 class="text-sm font-black tracking-widest text-white uppercase">SCENT TRACKER</h2>
+          <span class="text-[10px] font-bold text-slate-500 tracking-wider">v2.0 • LAB SYSTEM</span>
         </div>
 
-        <div class="p-4 border-t border-slate-800 bg-slate-950/50">
+        <nav class="space-y-1">
           <button 
-            @click="logout" 
             type="button"
-            class="w-full flex items-center justify-center gap-2 py-2 px-4 rounded border border-slate-700 hover:border-red-900 text-xs font-semibold bg-slate-800 text-slate-400 hover:bg-red-950/60 hover:text-red-400 transition-colors cursor-pointer"
+            @click="currentView = 'pos'"
+            :class="[
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer text-left',
+              currentView === 'pos' ? 'bg-[#2a2a27] text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-[#21211f]'
+            ]"
           >
-            <span>🔒</span> Lock Application
+            <span>🧪</span> Mixing Bay (POS)
           </button>
-        </div>
-      </aside>
 
-      <main class="flex-1 bg-slate-50 overflow-y-auto flex flex-col">
-        
-        <div v-if="currentView === 'products'" class="flex-1">
-          <ProductManager />
-        </div>
-        
-        <div v-else-if="currentView === 'sales'" class="flex-1 ">
-          <SalesDashboard />
-        </div>
+          <button 
+            type="button"
+            @click="currentView = 'catalog'"
+            :class="[
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer text-left',
+              currentView === 'catalog' ? 'bg-[#2a2a27] text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-[#21211f]'
+            ]"
+          >
+            <span>📦</span> Stock & Glassware
+          </button>
 
-      </main>
-    </div>
+          <button 
+            type="button"
+            @click="currentView = 'dashboard'"
+            :class="[
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer text-left',
+              currentView === 'dashboard' ? 'bg-[#2a2a27] text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-[#21211f]'
+            ]"
+          >
+            <span>📜</span> Ledgers & Reports
+          </button>
+        </nav>
+      </div>
+
+      <div class="border-t border-[#2b2b28] pt-4 px-2 flex items-center gap-3">
+        <div class="w-7 h-7 rounded-full bg-[#2a2a27] border border-[#3d3d39] flex items-center justify-center text-xs font-bold text-white">
+          A
+        </div>
+        <div class="text-left">
+          <p class="text-xs font-bold text-white leading-none">Admin Lab</p>
+          <span class="text-[10px] text-slate-500 font-medium">Cashier Mode</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto h-full bg-[#161615]">
+      <KeepAlive>
+        <component :is="currentView === 'pos' ? PosView : currentView === 'catalog' ? CatalogView : DashboardView" />
+      </KeepAlive>
+    </main>
 
   </div>
 </template>

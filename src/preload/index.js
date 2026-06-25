@@ -4,22 +4,34 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for your store database functions
 const storeAPI = {
-  // Auth Methods
-login: (credentials) => ipcRenderer.invoke('auth:login', credentials),
+  // 🔑 AUTHENTICATION METHODS
+  login: (credentials) => ipcRenderer.invoke('auth:login', credentials),
   updateCredentials: (newDetails) => ipcRenderer.invoke('auth:update-credentials', newDetails),
-  // Product Methods
+
+  // 🧪 RAW PERFUME OIL CONCENTRATES METHODS
   createProduct: (productData) => ipcRenderer.invoke('products:create', productData),
-  getAllProducts: () => ipcRenderer.invoke('products:get-all'),
+  getProducts: () => ipcRenderer.invoke('products:get-all'), // Renamed to match Vue call
+  getAllProducts: () => ipcRenderer.invoke('products:get-all'), // Kept for safety
   getOneProduct: (lookupData) => ipcRenderer.invoke('products:get-one', lookupData),
   updateProduct: (id, updateData) => ipcRenderer.invoke('products:update', { id, updateData }),
   deleteProduct: (id) => ipcRenderer.invoke('products:delete', id),
 
-  // Sales Methods
-  logSale: (saleData) => ipcRenderer.invoke('sales:log', saleData),
+  // 🍾 GLASSWARE BOTTLE METHODS (Added these so your system can fetch bottle sizes!)
+  createBottle: (bottleData) => ipcRenderer.invoke('bottles:create', bottleData),
+  getBottles: () => ipcRenderer.invoke('bottles:get-all'), 
+  getAllBottles: () => ipcRenderer.invoke('bottles:get-all'),
+  deleteBottle: (id) => ipcRenderer.invoke('bottles:delete', id),
+
+  // 💳 SHOPPING CART / SALES SYSTEM METHODS
+  logSale: (cartItems) => ipcRenderer.invoke('sales:log', cartItems),
   getSalesReport: (filters) => ipcRenderer.invoke('sales:get-report', filters),
   deleteSale: (id) => ipcRenderer.invoke('sales:delete', id),
   getTopProducts: (limit) => ipcRenderer.invoke('sales:get-top-products', limit),
-  getDashboardSummary: () => ipcRenderer.invoke('sales:get-dashboard-summary')
+  getDashboardSummary: () => ipcRenderer.invoke('sales:get-dashboard-summary'),
+
+  // 🛠️ UNIVERSAL DIRECT RUN PASSTHROUGH
+  // This allows window.api.invoke('channel', data) to work directly inside simple views!
+  invoke: (channel, data) => ipcRenderer.invoke(channel, data)
 }
 
 // Safely expose these APIs to the frontend renderer process

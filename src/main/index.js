@@ -5,6 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { registerProductHandlers } from '../../electron/ipc/productIPC.js';
 import { registerSaleHandlers } from '../../electron/ipc/saleIPC.js';
 import { registerAuthHandlers } from '../../electron/ipc/authIPC.js';
+import { registerBottleHandlers } from '../../electron/ipc/bottleIPC.js'; 
 
 function createWindow() {
   // Create the browser window.
@@ -40,6 +41,7 @@ function createWindow() {
   registerProductHandlers();
 registerSaleHandlers();
 registerAuthHandlers();
+registerBottleHandlers();
 }
 
 // This method will be called when Electron has finished

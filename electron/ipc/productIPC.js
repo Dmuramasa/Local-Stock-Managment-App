@@ -3,15 +3,17 @@ import { ipcMain } from 'electron';
 import prisma from '../database/client.js';
 
 export function registerProductHandlers() {
-  // 1. Route to add a new product
+  
+  // 1. Route to add a new raw perfume oil concentrate
   ipcMain.handle('products:create', async (event, productData) => {
     try {
       const newProduct = await prisma.product.create({
         data: {
           barcode: productData.barcode,
           name: productData.name,
-          buyingCost: parseFloat(productData.buyingCost),
-          sellingPrice: parseFloat(productData.sellingPrice),
+          costPerMl: parseFloat(productData.costPerMl),
+          priceMultiplier: parseInt(productData.priceMultiplier) || 1, // X1, X2, X3
+          stockMl: parseFloat(productData.stockMl) || 0.0,
         },
       });
       return { success: true, data: newProduct };
@@ -20,19 +22,38 @@ export function registerProductHandlers() {
     }
   });
 
-  // 2. Route to get all products (for your inventory screen)
-  ipcMain.handle('products:get-all', async () => {
+// 2. Route to get products with optional search and multiplier filtering
+  ipcMain.handle('products:get-all', async (event, filterOptions = {}) => {
     try {
+      const { search, multiplier } = filterOptions;
+
+      // Construct a dynamic query filter object
+      const whereClause = {};
+
+      // If a search query is typed, filter by product name (case-insensitive)
+      if (search && search.trim() !== '') {
+        whereClause.name = {
+          contains: search.trim(),
+        };
+      }
+
+      // If a specific price multiplier tier is selected, filter by it
+      if (multiplier !== undefined && multiplier !== null && multiplier !== '') {
+        whereClause.priceMultiplier = parseInt(multiplier);
+      }
+
       const products = await prisma.product.findMany({
+        where: whereClause,
         orderBy: { name: 'asc' },
       });
+
       return { success: true, data: products };
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
 
-  // 3. Route to get a single product by ID or Barcode
+  // 3. Route to get a single oil profile by ID or Barcode
   ipcMain.handle('products:get-one', async (event, lookupData) => {
     try {
       const { id, barcode } = lookupData;
@@ -46,7 +67,7 @@ export function registerProductHandlers() {
       });
 
       if (!product) {
-        return { success: false, error: 'Product not found.' };
+        return { success: false, error: 'Perfume concentrate not found.' };
       }
       return { success: true, data: product };
     } catch (error) {
@@ -54,7 +75,7 @@ export function registerProductHandlers() {
     }
   });
 
-  // 4. Route to update an existing product
+  // 4. Route to update an oil variant (e.g., refilling liquid stock or changing tier)
   ipcMain.handle('products:update', async (event, { id, updateData }) => {
     try {
       const updatedProduct = await prisma.product.update({
@@ -62,8 +83,9 @@ export function registerProductHandlers() {
         data: {
           barcode: updateData.barcode,
           name: updateData.name,
-          buyingCost: updateData.buyingCost ? parseFloat(updateData.buyingCost) : undefined,
-          sellingPrice: updateData.sellingPrice ? parseFloat(updateData.sellingPrice) : undefined,
+          costPerMl: updateData.costPerMl ? parseFloat(updateData.costPerMl) : undefined,
+          priceMultiplier: updateData.priceMultiplier ? parseInt(updateData.priceMultiplier) : undefined,
+          stockMl: updateData.stockMl ? parseFloat(updateData.stockMl) : undefined,
         },
       });
       return { success: true, data: updatedProduct };
@@ -72,13 +94,13 @@ export function registerProductHandlers() {
     }
   });
 
-  // 5. Route to delete a product from inventory
+  // 5. Route to delete an oil from inventory entirely
   ipcMain.handle('products:delete', async (event, id) => {
     try {
       await prisma.product.delete({
         where: { id: parseInt(id) },
       });
-      return { success: true, message: 'Product deleted successfully.' };
+      return { success: true, message: 'Perfume profile deleted successfully.' };
     } catch (error) {
       return { success: false, error: error.message };
     }

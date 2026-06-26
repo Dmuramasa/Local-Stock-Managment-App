@@ -31,7 +31,10 @@ const storeAPI = {
 
   // 🛠️ UNIVERSAL DIRECT RUN PASSTHROUGH
   // This allows window.api.invoke('channel', data) to work directly inside simple views!
-  invoke: (channel, data) => ipcRenderer.invoke(channel, data)
+  invoke: (channel, data) => ipcRenderer.invoke(channel, data),
+  openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
+    readImageBase64: (filePath) => ipcRenderer.invoke('read-image-base64', filePath),
+
 }
 
 // Safely expose these APIs to the frontend renderer process

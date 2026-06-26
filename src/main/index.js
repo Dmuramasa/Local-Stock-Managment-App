@@ -1,11 +1,12 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join } from 'path'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { join, extname } from 'path' // Added extname here
+import fs from 'fs' // Added fs to read the image file
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { registerProductHandlers } from '../../electron/ipc/productIPC.js';
-import { registerSaleHandlers } from '../../electron/ipc/saleIPC.js';
-import { registerAuthHandlers } from '../../electron/ipc/authIPC.js';
-import { registerBottleHandlers } from '../../electron/ipc/bottleIPC.js'; 
+import { registerProductHandlers } from '../../electron/ipc/productIPC.js'
+import { registerSaleHandlers } from '../../electron/ipc/saleIPC.js'
+import { registerAuthHandlers } from '../../electron/ipc/authIPC.js'
+import { registerBottleHandlers } from '../../electron/ipc/bottleIPC.js'
 
 function createWindow() {
   // Create the browser window.
@@ -16,11 +17,11 @@ function createWindow() {
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join( 'C:\\Users\\User\\Desktop\\projects\\my-store-tracker\\out\\preload\\index.mjs'),
+      preload: join('C:\\Users\\User\\Desktop\\projects\\my-store-tracker\\out\\preload\\index.mjs'),
       sandbox: false
     }
   })
-  mainWindow.webContents.openDevTools();
+  mainWindow.webContents.openDevTools()
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -38,46 +39,93 @@ function createWindow() {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
-  registerProductHandlers();
-registerSaleHandlers();
-registerAuthHandlers();
-registerBottleHandlers();
+
+  registerProductHandlers()
+  registerSaleHandlers()
+  registerAuthHandlers()
+  registerBottleHandlers()
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
+// This method will be called when Electron has finished initialization
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
   // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
-  
+  ipcMain.handle('read-image-base64', async (event, filePath) => {
+    try {
+      if (!filePath || !fs.existsSync(filePath)) {
+        return { success: false, error: 'File does not exist' }
+      }
+      
+      const fileBuffer = fs.readFileSync(filePath)
+      let extensionName = extname(filePath).replace('.', '').toLowerCase()
+      
+      // Normalize safe mime types (e.g., jpg -> jpeg)
+      if (extensionName === 'jpg') extensionName = 'jpeg'
+      
+      const base64Image = `data:image/${extensionName};base64,${fileBuffer.toString('base64')}`
+      
+      return {
+        success: true,
+        data: base64Image
+      }
+    } catch (err) {
+      console.error('Error reading saved image file:', err)
+      return { success: false, error: err.message }
+    }
+  })
+  // FIX: Isolated and fully completed the openImage dialog channel
+  ipcMain.handle('dialog:openImage', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Select Product Reference Image',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg'] }
+      ]
+    })
+
+    // If the user cancelled the dialog, return failure cleanly
+    if (result.canceled || result.filePaths.length === 0) {
+      return { success: false }
+    }
+
+    const filePath = result.filePaths[0]
+
+    try {
+      // Convert the file into a base64 Data URI string so Vue can render it directly
+      const fileBuffer = fs.readFileSync(filePath)
+      const extensionName = extname(filePath).replace('.', '')
+      const base64Image = `data:image/${extensionName};base64,${fileBuffer.toString('base64')}`
+
+      return {
+        success: true,
+        filePath: filePath,    // This goes into your database
+        previewUrl: base64Image // This is used by your Vue <img> src tag
+      }
+    } catch (err) {
+      console.error('Error reading image file:', err)
+      return { success: false, error: err.message }
+    }
+  })
+
+  // Boot the UI layout window
   createWindow()
 
   app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
+// Quit when all windows are closed, except on macOS.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.

@@ -2,11 +2,19 @@
 <script setup>
 import { ref } from 'vue'
 import PosView from './components/PosView.vue'
-import CatalogView from './components/CatalogView.vue'
 import DashboardView from './components/DashboardView.vue'
+import OilsView from './components/OilsView.vue'
+import GlasswareView from './components/GlasswareView.vue'
 
 // Reactive state tracking the active page view row
 const currentView = ref('pos')
+
+const views = {
+  pos: PosView,
+  oils: OilsView,
+  glassware: GlasswareView,
+  dashboard: DashboardView
+}
 </script>
 
 <template>
@@ -34,11 +42,20 @@ const currentView = ref('pos')
 
           <button 
             type="button"
-            @click="currentView = 'catalog'"
-            :class="['nav-link', currentView === 'catalog' ? 'active' : '']"
+            @click="currentView = 'oils'"
+            :class="['nav-link', currentView === 'oils' ? 'active' : '']"
           >
-            <span class="nav-icon">📦</span> 
-            <span class="nav-text">Stock & Glassware</span>
+            <span class="nav-icon">🛢️</span> 
+            <span class="nav-text">Oil Vault</span>
+          </button>
+
+          <button 
+            type="button"
+            @click="currentView = 'glassware'"
+            :class="['nav-link', currentView === 'glassware' ? 'active' : '']"
+          >
+            <span class="nav-icon">🍾</span> 
+            <span class="nav-text">Glassware Blueprints</span>
           </button>
 
           <button 
@@ -65,7 +82,7 @@ const currentView = ref('pos')
     <!-- MAIN VIEWPORT STAGE -->
     <main class="viewport">
       <KeepAlive>
-        <component :is="currentView === 'pos' ? PosView : currentView === 'catalog' ? CatalogView : DashboardView" />
+        <component :is="views[currentView] || PosView" />
       </KeepAlive>
     </main>
 
@@ -97,7 +114,7 @@ const currentView = ref('pos')
 .sidebar {
   width: 260px;
   background-color: var(--bg-sidebar);
-  border-r: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -213,7 +230,7 @@ const currentView = ref('pos')
 
 /* Master content frame display layer */
 .viewport {
-  flex-1: 1 1 0%;
+  flex: 1 1 0%;
   overflow-y: auto;
   height: 100%;
   width: 100%;

@@ -5,6 +5,7 @@ import prisma from '../database/client.js';
 export function registerProductHandlers() {
   
   // 1. Route to add a new raw perfume oil concentrate
+  ipcMain.removeHandler && ipcMain.removeHandler('products:create')
   ipcMain.handle('products:create', async (event, productData) => {
     try {
       const newProduct = await prisma.product.create({
@@ -22,22 +23,21 @@ export function registerProductHandlers() {
     }
   });
 
-// 2. Route to get products with optional search and multiplier filtering
+  // 2. Route to get products with optional search and multiplier filtering
+  ipcMain.removeHandler && ipcMain.removeHandler('products:get-all')
   ipcMain.handle('products:get-all', async (event, filterOptions = {}) => {
     try {
-      const { search, multiplier } = filterOptions;
-
-      // Construct a dynamic query filter object
+      const { search, priceMax, multiplier } = filterOptions;
       const whereClause = {};
 
-      // If a search query is typed, filter by product name (case-insensitive)
-      if (search && search.trim() !== '') {
-        whereClause.name = {
-          contains: search.trim(),
-        };
+      if (search) {
+        whereClause.name = { contains: String(search), mode: 'insensitive' };
       }
 
-      // If a specific price multiplier tier is selected, filter by it
+      if (priceMax !== undefined && priceMax !== null && priceMax !== '') {
+        whereClause.costPerMl = { lte: parseFloat(priceMax) };
+      }
+
       if (multiplier !== undefined && multiplier !== null && multiplier !== '') {
         whereClause.priceMultiplier = parseInt(multiplier);
       }
@@ -54,6 +54,7 @@ export function registerProductHandlers() {
   });
 
   // 3. Route to get a single oil profile by ID or Barcode
+  ipcMain.removeHandler && ipcMain.removeHandler('products:get-one')
   ipcMain.handle('products:get-one', async (event, lookupData) => {
     try {
       const { id, barcode } = lookupData;
@@ -76,6 +77,7 @@ export function registerProductHandlers() {
   });
 
   // 4. Route to update an oil variant (e.g., refilling liquid stock or changing tier)
+  ipcMain.removeHandler && ipcMain.removeHandler('products:update')
   ipcMain.handle('products:update', async (event, { id, updateData }) => {
     try {
       const updatedProduct = await prisma.product.update({
@@ -95,6 +97,7 @@ export function registerProductHandlers() {
   });
 
   // 5. Route to delete an oil from inventory entirely
+  ipcMain.removeHandler && ipcMain.removeHandler('products:delete')
   ipcMain.handle('products:delete', async (event, id) => {
     try {
       await prisma.product.delete({

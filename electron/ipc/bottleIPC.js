@@ -5,6 +5,7 @@ import prisma from '../database/client.js';
 export function registerBottleHandlers() {
   
   // 1. Route to create a new bottle configuration
+  ipcMain.removeHandler && ipcMain.removeHandler('bottles:create')
   ipcMain.handle('bottles:create', async (event, bottleData) => {
     try {
       const newBottle = await prisma.bottle.create({
@@ -24,6 +25,7 @@ export function registerBottleHandlers() {
   });
 
   // 2. Route to get bottles with an optional capacity filter
+  ipcMain.removeHandler && ipcMain.removeHandler('bottles:get-all')
   ipcMain.handle('bottles:get-all', async (event, filterOptions = {}) => {
     try {
       const { capacity } = filterOptions;
@@ -46,6 +48,7 @@ export function registerBottleHandlers() {
   });
 
   // 3. Route to get a single bottle profile by ID
+  ipcMain.removeHandler && ipcMain.removeHandler('bottles:get-one')
   ipcMain.handle('bottles:get-one', async (event, id) => {
     try {
       const bottle = await prisma.bottle.findUnique({
@@ -62,6 +65,7 @@ export function registerBottleHandlers() {
   });
 
   // 4. Route to update bottle details (prices, oil ratio specs, etc.)
+  ipcMain.removeHandler && ipcMain.removeHandler('bottles:update')
   ipcMain.handle('bottles:update', async (event, { id, updateData }) => {
     try {
       const updatedBottle = await prisma.bottle.update({
@@ -82,6 +86,7 @@ export function registerBottleHandlers() {
   });
 
   // 5. Route to delete a bottle configuration completely
+  ipcMain.removeHandler && ipcMain.removeHandler('bottles:delete')
   ipcMain.handle('bottles:delete', async (event, id) => {
     try {
       await prisma.bottle.delete({

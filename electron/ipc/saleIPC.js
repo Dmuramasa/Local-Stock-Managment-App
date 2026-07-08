@@ -234,11 +234,23 @@ export function registerSaleHandlers() {
         costToday += sale.totalCost;
       });
 
+      const allTotals = await prisma.sale.aggregate({
+        _sum: {
+          totalRevenue: true,
+          totalCost: true,
+        },
+      });
+
+      const productCount = await prisma.product.count();
+      const glassStockTotal = await prisma.bottle.count();
+
       return {
         success: true,
         data: {
           revenueToday,
-          profitToday: revenueToday - costToday,
+          totalProfit: (allTotals._sum.totalRevenue || 0) - (allTotals._sum.totalCost || 0),
+          productCount,
+          glassStockTotal,
           transactionCount: todaysSales.length,
         },
       };

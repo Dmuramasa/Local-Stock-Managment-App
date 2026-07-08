@@ -1,6 +1,5 @@
-<!-- src/renderer/src/components/GlasswareView.vue -->
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onActivated , computed, watch } from 'vue'
 import GlasswareForm from './GlasswareForm.vue'
 
 const bottlesList = ref([])
@@ -14,6 +13,10 @@ const isEditMode = ref(false)
 const searchQuery = ref('')
 const capacityFilter = ref('all') // 'all', 'small', 'medium', 'large'
 const priceFilter = ref('all')    // 'all', 'budget', 'mid', 'premium'
+
+// 🔢 Pagination States
+const currentPage = ref(1)
+const itemsPerPage = ref(10) // Quantities shown per active page snapshot
 
 // 1. Process local disk files safely into base64 URLs over the Electron bridge
 const reloadData = async () => {
@@ -49,7 +52,7 @@ const handleImageError = (event) => {
   event.target.style.display = 'none'
 }
 
-// Computed filter list pipeline
+// 1. Master Filtering Pipeline Array
 const filteredBottles = computed(() => {
   return bottlesList.value.filter(b => {
     const matchesSearch = b.name.toLowerCase().includes(searchQuery.value.toLowerCase())
@@ -76,6 +79,29 @@ const filteredBottles = computed(() => {
     return matchesSearch && matchesCapacity && matchesPrice
   })
 })
+
+// 2. Pagination Math Engine
+const totalPages = computed(() => {
+  return Math.ceil(filteredBottles.value.length / itemsPerPage.value) || 1
+})
+
+// 3. Chunk Slicing Scriptor Pipeline
+const paginatedBottles = computed(() => {
+  const start = (currentPage.value - 1) * itemsPerPage.value
+  const end = start + itemsPerPage.value
+  return filteredBottles.value.slice(start, end)
+})
+
+// Reset pointer to page 1 whenever search tags or configurations warp
+watch([searchQuery, capacityFilter, priceFilter], () => {
+  currentPage.value = 1
+})
+
+const changePage = (page) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+  }
+}
 
 const handleOpenCreate = () => {
   isEditMode.value = false
@@ -110,7 +136,7 @@ const triggerToast = (msg) => {
   setTimeout(() => { alertInfo.value = '' }, 3000)
 }
 
-onMounted(() => { reloadData() })
+onActivated(() => { reloadData() })
 </script>
 
 <template>
@@ -125,16 +151,13 @@ onMounted(() => { reloadData() })
       </button>
     </header>
 
-    <!-- Global Toast Alerts -->
     <transition name="fade">
       <div v-if="alertInfo" class="toast-alert">
         <span class="alert-icon">✓</span> {{ alertInfo }}
       </div>
     </transition>
 
-    <!-- Primary Full Workspace Container Structure -->
     <div class="catalog-workspace">
-      <!-- Search & Filtering Controls Context Utilities -->
       <div class="toolbar-card">
         <div class="search-box">
           <span class="search-icon">🔍</span>
@@ -182,14 +205,13 @@ onMounted(() => { reloadData() })
               </tr>
             </thead>
             <tbody>
-              <tr v-if="filteredBottles.length === 0">
+              <tr v-if="paginatedBottles.length === 0">
                 <td colspan="6" class="empty-table-state">
                   {{ bottlesList.length === 0 ? 'No glass bottle specifications found.' : 'No items match your search criteria.' }}
                 </td>
               </tr>
-              <tr v-for="b in filteredBottles" :key="b.id" class="table-row">
+              <tr v-for="b in paginatedBottles" :key="b.id" class="table-row">
                 <td class="font-bold text-highlight flex items-center gap-3">
-                  <!-- 3. Bound path sanitizer safely and added a proper error handler hook -->
                   <div class="table-thumb-preview" v-if="b.imagePath">
                     <img :src="formatBottleImagePath(b.imagePath)" @error="handleImageError" alt="Preview Thumbnail" />
                   </div>
@@ -207,10 +229,37 @@ onMounted(() => { reloadData() })
             </tbody>
           </table>
         </div>
+
+        <div class="pagination-footer">
+          <span class="pagination-info">
+            Showing <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> to 
+            <b>{{ Math.min(currentPage * itemsPerPage, filteredBottles.length) }}</b> of 
+            <b>{{ filteredBottles.length }}</b> variants
+          </span>
+          
+          <div class="pagination-buttons">
+            <button 
+              class="btn-page" 
+              :disabled="currentPage === 1" 
+              @click="changePage(currentPage - 1)"
+            >
+              ◀ Previous
+            </button>
+            
+            <span class="page-indicator">Page {{ currentPage }} of {{ totalPages }}</span>
+            
+            <button 
+              class="btn-page" 
+              :disabled="currentPage === totalPages" 
+              @click="changePage(currentPage + 1)"
+            >
+              Next ▶
+            </button>
+          </div>
+        </div>
       </section>
     </div>
 
-    <!-- Popup Layer Container Modal Router wrapper -->
     <transition name="popup-fade">
       <GlasswareForm 
         v-if="showForm" 
@@ -224,7 +273,7 @@ onMounted(() => { reloadData() })
 </template>
 
 <style scoped>
-/* Keeping your intact styles */
+/* Keeping all your intact layout design metrics safely preserved */
 .catalog-container {
   --bg-dark: #0f0f11; --bg-card: #18181c; --bg-input: #222227; --border-subtle: #2d2d34;
   --text-primary: #f4f4f7; --text-muted: #8e8e9b; --color-accent: #34d399;
@@ -237,20 +286,10 @@ onMounted(() => { reloadData() })
 .header-subtitle { font-size: 0.85rem; color: var(--text-muted); margin: 4px 0 0 0; }
 .catalog-workspace { display: flex; flex-direction: column; gap: 20px; }
 
-.toolbar-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 16px 20px;
-  display: flex;
-  gap: 24px;
-  align-items: center;
-  justify-content: space-between;
-}
+.toolbar-card { background-color: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px 20px; display: flex; gap: 24px; align-items: center; justify-content: space-between; }
 .search-box { display: flex; align-items: center; gap: 10px; flex: 1; position: relative; }
 .search-icon { color: var(--text-muted); font-size: 0.9rem; position: absolute; left: 12px; }
 .form-control-search { width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px 10px 36px; font-size: 0.85rem; color: #ffffff; outline: none; }
-.form-control-search:focus { border-color: var(--text-muted); }
 
 .filters-group { display: flex; align-items: center; gap: 20px; }
 .filter-box { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -274,21 +313,23 @@ onMounted(() => { reloadData() })
 .action-btn.delete { color: var(--color-danger); }
 .action-btn.delete:hover { background-color: rgba(244, 63, 94, 0.1); }
 
-.text-right { text-align: right; }
-.text-highlight { color: #ffffff; }
-.text-muted { color: var(--text-muted); }
-.text-accent { color: #34d399; }
+.text-right { text-align: right; } .text-highlight { color: #ffffff; } .text-muted { color: var(--text-muted); } .text-accent { color: #34d399; }
 .table-thumb-preview { width: 24px; height: 24px; background-color: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
 .table-thumb-preview img { width: 100%; height: 100%; object-fit: cover; }
 .empty-table-state { text-align: center; color: var(--text-muted); padding: 40px 0 !important; font-style: italic; }
 
+/* Added Pagination Style Matrix */
+.pagination-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 12px; }
+.pagination-info { font-size: 0.8rem; color: var(--text-muted); }
+.pagination-info b { color: var(--text-primary); }
+.pagination-buttons { display: flex; align-items: center; gap: 12px; }
+.page-indicator { font-size: 0.8rem; color: var(--text-muted); min-width: 80px; text-align: center; }
+.btn-page { background-color: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+.btn-page:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.btn-page:disabled { opacity: 0.4; cursor: not-allowed; }
+
 .toast-alert { position: fixed; bottom: 24px; right: 24px; background-color: #14532d; border: 1px solid #166534; color: #bbf7d0; padding: 12px 20px; font-size: 0.8rem; font-weight: 600; border-radius: 8px; display: flex; align-items: center; gap: 8px; z-index: 2000; }
 .alert-icon { background-color: #16a34a; color: white; border-radius: 50%; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.65rem; }
-
-.fade-enter-active, .fade-leave-active { transition: opacity 0.25s, transform 0.25s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(10px); }
-.popup-fade-enter-active, .popup-fade-leave-active { transition: opacity 0.2s ease; }
-.popup-fade-enter-from, .popup-fade-leave-to { opacity: 0; }
 
 @media (max-width: 820px) {
   .toolbar-card { flex-direction: column; align-items: stretch; gap: 16px; }

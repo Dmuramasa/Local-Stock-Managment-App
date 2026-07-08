@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onActivated , computed, onBeforeUnmount } from 'vue'
 
 // Data loaded from your database
 const products = ref([])
@@ -23,6 +23,7 @@ const bottleSearchInput = ref(null)
 const selectedProductId = ref(null)
 const selectedBottleId = ref(null)
 const quantity = ref(1)
+const isFreeSale = ref(false) // 💳 Fidelity Claim Checkbox State
 
 // Shopping basket (local list)
 const cart = ref([])
@@ -31,7 +32,7 @@ const alertInfo = ref('')
 // Asset binding
 const standardOilImage = new URL('../assets/oilImage.jpg', import.meta.url).href
 
-onMounted(async () => {
+onActivated(async () => {
   const prodRes = await window.api.getProducts()
   if (prodRes?.success) products.value = prodRes.data
 
@@ -84,7 +85,7 @@ const handleImageError = (event) => {
   event.target.style.opacity = '0.2'
 }
 
-// Compute Oil filters based on OilPage rules (Independent Layers)
+// Compute Oil filters based on OilPage rules (Independent Layers) - Capped at 10
 const filteredOils = computed(() => {
   let result = products.value
 
@@ -104,14 +105,18 @@ const filteredOils = computed(() => {
     result = result.filter(p => p.priceMultiplier === 3 || p.grade === 'standard-3')
   }
 
-  // 3. Final layer: Text Search
-  if (!oilSearchQuery.value) return result
-  return result.filter(p => 
-    p.name.toLowerCase().includes(oilSearchQuery.value.toLowerCase())
-  )
+  // 3. Third layer: Text Search
+  if (oilSearchQuery.value) {
+    result = result.filter(p => 
+      p.name.toLowerCase().includes(oilSearchQuery.value.toLowerCase())
+    )
+  }
+
+  // 4. Final layer: Performance constraint slice (Show max 10 matched items)
+  return result.slice(0, 10)
 })
 
-// Compute Glass filters based on GlassPage rules
+// Compute Glass filters based on GlassPage rules - Capped at 10
 const filteredBottles = computed(() => {
   let result = bottles.value
 
@@ -131,8 +136,13 @@ const filteredBottles = computed(() => {
     result = result.filter(b => parseFloat(b.baseRetailPrice || 0) > 100)
   }
 
-  if (!bottleSearchQuery.value) return result
-  return result.filter(b => b.name.toLowerCase().includes(bottleSearchQuery.value.toLowerCase()))
+  // 3. Third layer: Text Search
+  if (bottleSearchQuery.value) {
+    result = result.filter(b => b.name.toLowerCase().includes(bottleSearchQuery.value.toLowerCase()))
+  }
+
+  // 4. Final layer: Performance constraint slice (Show max 10 matched items)
+  return result.slice(0, 10)
 })
 
 const activeSelectedOilName = computed(() => {
@@ -161,7 +171,8 @@ const addItemToBasket = () => {
   const prod = products.value.find(p => p.id === selectedProductId.value)
   const bot = bottles.value.find(b => b.id === selectedBottleId.value)
   
-  const unitPrice = parseFloat(bot.baseRetailPrice || 0)
+  // Set unit price dynamically depending on whether it's a fidelity reward
+  const unitPrice = isFreeSale.value ? 0 : parseFloat(bot.baseRetailPrice || 0)
   const incomingVolumeRequirement = bot.capacityMl * quantity.value
   const existingVolumeRequirement = currentStagedVolumeOfProduct(prod.id)
   const totalVolumeRequirement = incomingVolumeRequirement + existingVolumeRequirement
@@ -172,7 +183,12 @@ const addItemToBasket = () => {
     return
   }
 
-  const matchingIndex = cart.value.findIndex(item => item.productId === prod.id && item.bottleId === bot.id)
+  // Match items based on product, bottle size, AND whether it shares the same free status
+  const matchingIndex = cart.value.findIndex(item => 
+    item.productId === prod.id && 
+    item.bottleId === bot.id && 
+    item.isFree === isFreeSale.value
+  )
 
   if (matchingIndex !== -1) {
     cart.value[matchingIndex].quantitySold += quantity.value
@@ -183,14 +199,16 @@ const addItemToBasket = () => {
       quantitySold: quantity.value,
       name: prod.name,
       size: bot.capacityMl,
-      price: unitPrice
+      price: unitPrice,
+      isFree: isFreeSale.value // Sent downwards into pipeline processing arrays
     })
   }
 
-  triggerToast(`Added ${prod.name} successfully.`)
+  triggerToast(`Added ${prod.name} ${isFreeSale.value ? '(Free Reward)' : ''} successfully.`)
   selectedProductId.value = null
   selectedBottleId.value = null
   quantity.value = 1
+  isFreeSale.value = false // Reset checkbox for the next item configuration
 }
 
 const adjustQuickQuantity = (amt) => {
@@ -203,7 +221,8 @@ const checkout = async () => {
   const cleanPayload = cart.value.map(item => ({
     productId: item.productId,
     bottleId: item.bottleId,
-    quantitySold: item.quantitySold
+    quantitySold: item.quantitySold,
+    isFree: item.isFree || false // Injects true/false payload into database context tracking
   }))
 
   const response = await window.api.logSale(cleanPayload)
@@ -245,10 +264,8 @@ const triggerToast = (msg) => {
     </transition>
 
     <div class="pos-workspace-grid">
-      <!-- COLUMN 1: INTERACTIVE SELECTION SYSTEM -->
       <section class="selection-matrix-stage viewport-scroll-lock">
         
-        <!-- Step 1: Oils Layout Grid -->
         <div class="form-card matrix-group-wrapper flex-fill-card">
           <div class="matrix-subheader-extended">
             <div class="subheader-heading-group">
@@ -273,7 +290,7 @@ const triggerToast = (msg) => {
             <div 
               v-for="p in filteredOils" 
               :key="p.id" 
-              :class="['square-card', selectedProductId === p.id ? 'selected' : '', (p.stockMl || 0) < 500 ? 'border-warning' : 'border-healthy']"
+              :class="['square-card', selectedProductId === p.id ? 'selected' : '', (p.stockMl || 0) < 30 ? 'border-warning' : 'border-healthy']"
               @click="selectedProductId = p.id"
             >
               <div class="square-card-inner">
@@ -284,10 +301,9 @@ const triggerToast = (msg) => {
                 <div class="square-details">
                   <p class="square-title">{{ p.name }}</p>
                   <div class="square-split-meta">
-                    <span class="square-meta" :class="{ 'low-stock-alert': (p.stockMl || 0) < 500 }">
+                    <span class="square-meta" :class="{ 'low-stock-alert': (p.stockMl || 0) < 30 }">
                       {{ p.stockMl ? p.stockMl.toFixed(0) : '0' }} ml left
                     </span>
-                    <!-- Added missing grade indicator tag dynamically -->
                     <span class="square-grade-badge">
                       {{ p.grade ? p.grade.replace('standard-', 'ST-') : `Cat ${p.standardCategory || 1}` }}
                     </span>
@@ -298,7 +314,6 @@ const triggerToast = (msg) => {
           </div>
         </div>
 
-        <!-- Step 2: Glassware Vessels Layout Grid -->
         <div class="form-card matrix-group-wrapper flex-fill-card">
           <div class="matrix-subheader-extended">
             <div class="subheader-heading-group">
@@ -307,14 +322,12 @@ const triggerToast = (msg) => {
             </div>
 
             <div class="dual-filter-wrapper">
-              <!-- Capacity Buckets -->
               <div class="filter-pills-row">
                 <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'all' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'all'">All Sizes</button>
                 <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'small' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'small'">S (≤30ml)</button>
                 <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'medium' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'medium'">M (31-100ml)</button>
                 <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'large' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'large'">L (&gt;100ml)</button>
               </div>
-              <!-- Price Buckets -->
               <div class="filter-pills-row">
                 <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'all' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'all'">All Prices</button>
                 <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'budget' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'budget'">Budget (≤100 DA)</button>
@@ -342,7 +355,6 @@ const triggerToast = (msg) => {
                   <p class="square-title">{{ b.name }}</p>
                   <div class="square-split-meta">
                     <span class="square-meta font-mono-label">{{ b.capacityMl ?? 0 }}ml</span>
-                    <!-- Handled fallback calculation for retail price formatting securely -->
                     <span class="square-price-badge">
                       {{ b.baseRetailPrice ? parseFloat(b.baseRetailPrice).toFixed(0) : '0' }} DA
                     </span>
@@ -353,7 +365,6 @@ const triggerToast = (msg) => {
           </div>
         </div>
 
-        <!-- Section 3: Configuration Strip Operator Row -->
         <div class="form-card distribution-action-strip">
           <div class="quantity-inline-input">
             <label for="quantity">Batch Multiplier:</label>
@@ -362,6 +373,11 @@ const triggerToast = (msg) => {
               <input id="quantity" type="number" v-model.number="quantity" min="1" class="form-control action-count-field" />
               <button type="button" @click="adjustQuickQuantity(1)" class="math-adjust-btn">＋</button>
             </div>
+
+            <div class="fidelity-toggle-box">
+              <input type="checkbox" id="fidelity-free" v-model="isFreeSale" class="fidelity-checkbox" />
+              <label for="fidelity-free" class="fidelity-label">🎁 Fidelity Free Item</label>
+            </div>
           </div>
           <button @click="addItemToBasket" class="btn btn-primary stage-form-btn" :disabled="!selectedProductId || !selectedBottleId">
             Stage Mixture Configuration
@@ -369,7 +385,6 @@ const triggerToast = (msg) => {
         </div>
       </section>
 
-      <!-- COLUMN 2: REGISTRY INVOICE TRACKER QUEUE -->
       <section class="table-card fluid-basket-layout viewport-scroll-lock">
         <div class="basket-headline-wrapper">
           <h3 class="card-title">Staged Session Registry</h3>
@@ -393,11 +408,18 @@ const triggerToast = (msg) => {
                 <td colspan="6" class="empty-table-state">No formula mixtures staged.</td>
               </tr>
               <tr v-for="(item, index) in cart" :key="index" class="table-row-interactive">
-                <td class="font-bold text-highlight">💧 {{ item.name }}</td>
+                <td class="font-bold text-highlight">
+                  💧 {{ item.name }}
+                  <span v-if="item.isFree" class="free-badge-indicator">FREE</span>
+                </td>
                 <td class="font-mono-label text-muted">{{ item.size }} ml</td>
-                <td class="font-mono-label text-muted text-right">{{ item.price }}</td>
+                <td class="font-mono-label text-muted text-right">
+                  {{ item.isFree ? '0' : item.price }}
+                </td>
                 <td class="font-mono-label font-bold text-right text-accent">×{{ item.quantitySold }}</td>
-                <td class="font-mono-label text-right text-highlight font-bold">{{ (item.price * item.quantitySold).toLocaleString() }}</td>
+                <td class="font-mono-label text-right text-highlight font-bold">
+                  {{ item.isFree ? '0' : (item.price * item.quantitySold).toLocaleString() }}
+                </td>
                 <td class="text-center">
                   <button @click="cart.splice(index, 1)" class="row-strip-delete-btn">✕</button>
                 </td>
@@ -487,13 +509,13 @@ const triggerToast = (msg) => {
   bottom: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden; /* Lock contents inside */
+  overflow: hidden; 
 }
 .square-image-wrapper {
   position: relative;
   width: 100%;
-  flex: 1 1 0%; /* Allow it to shrink down cleanly to make room for text */
-  min-height: 0; /* Critical for flex items containing images */
+  flex: 1 1 0%; 
+  min-height: 0; 
   background-color: #0d0d0f;
   display: flex;
   align-items: center;
@@ -509,10 +531,11 @@ const triggerToast = (msg) => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  flex: 0 0 42px; /* Locks this container's height to exactly 42px; never shrinks */
+  flex: 0 0 42px; 
   background: #17171c;
   box-sizing: border-box;
-}.square-title { margin: 0; font-size: 0.7rem; font-weight: 600; color: #ffffff; line-height: 1.15; }
+}
+.square-title { margin: 0; font-size: 0.7rem; font-weight: 600; color: #ffffff; line-height: 1.15; }
 .square-split-meta { display: flex; justify-content: space-between; align-items: center; }
 .square-meta { font-size: 0.6rem; color: var(--text-muted); }
 .font-mono-label { font-family: monospace; }
@@ -520,12 +543,18 @@ const triggerToast = (msg) => {
 .square-price-badge { font-size: 0.65rem; font-weight: 700; color: #34d399; font-family: monospace; }
 
 .distribution-action-strip { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; flex-shrink: 0; }
-.quantity-inline-input { display: flex; align-items: center; gap: 8px; }
+.quantity-inline-input { display: flex; align-items: center; gap: 16px; }
 .quantity-inline-input label { font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
 .quantity-input-group { display: flex; gap: 3px; align-items: center; }
 .action-count-field { width: 48px; text-align: center; padding: 4px !important; font-size: 0.75rem !important; }
 .math-adjust-btn { background: var(--bg-input); border: 1px solid var(--border-subtle); color: #ffffff; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .stage-form-btn { max-width: 200px; padding: 8px !important; font-size: 0.75rem !important; }
+
+/* 💳 Fidelity Controls UI */
+.fidelity-toggle-box { display: flex; align-items: center; gap: 6px; margin-left: 8px; border-left: 1px solid var(--border-subtle); padding-left: 14px; }
+.fidelity-checkbox { width: 14px; height: 14px; cursor: pointer; accent-color: #fbbf24; }
+.fidelity-label { font-size: 0.7rem; font-weight: 700; color: #fbbf24 !important; cursor: pointer; text-transform: uppercase; letter-spacing: 0.02em; }
+.free-badge-indicator { font-size: 0.55rem; background-color: rgba(251, 191, 36, 0.15); color: #fbbf24; padding: 1px 4px; border-radius: 3px; margin-left: 6px; font-weight: 800; border: 1px solid rgba(251, 191, 36, 0.3); vertical-align: middle; }
 
 .fluid-basket-layout { height: 100%; }
 .basket-headline-wrapper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

@@ -7,6 +7,7 @@ import { registerProductHandlers } from '../../electron/ipc/productIPC.js'
 import { registerSaleHandlers } from '../../electron/ipc/saleIPC.js'
 import { registerAuthHandlers } from '../../electron/ipc/authIPC.js'
 import { registerBottleHandlers } from '../../electron/ipc/bottleIPC.js'
+import { setupDashboardIPCs } from '../../electron/ipc/dashboardIpc.js'
 
 function createWindow() {
   // Create the browser window.
@@ -44,6 +45,7 @@ function createWindow() {
   registerSaleHandlers()
   registerAuthHandlers()
   registerBottleHandlers()
+  setupDashboardIPCs() // Call the function to set up dashboard IPCs
 }
 
 // This method will be called when Electron has finished initialization

@@ -27,7 +27,8 @@
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
     "electron-updater": "^6.3.9",
-    "pg": "^8.22.0"
+    "pg": "^8.22.0",
+    "vue-chartjs": "^5.3.3"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config": "^2.1.0",

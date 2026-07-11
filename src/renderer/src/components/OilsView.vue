@@ -1,6 +1,9 @@
 <script setup>
 import { ref, onMounted, onActivated, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ProductForm from './ProductForm.vue'
+
+const { t } = useI18n()
 
 const productsList = ref([])
 const alertInfo = ref('')
@@ -79,10 +82,10 @@ const handleFormSaved = (msg) => {
 }
 
 const handleDelete = async (id, name) => {
-  if (confirm(`Are you sure you want to permanently delete "${name}" from the oil vault?`)) {
+  if (confirm(t('oils.deleteConfirm', { name }))) {
     const res = await window.api.deleteProduct?.(id)
     if (res?.success) {
-      triggerToast('Oil concentrate blueprint removed.')
+      triggerToast(t('oils.deleteSuccess'))
       reloadData()
     }
   }
@@ -100,11 +103,11 @@ onActivated(() => { reloadData() })
   <div class="catalog-container">
     <header class="catalog-header">
       <div>
-        <h1 class="header-title">🛢️ Oil Concentrates Vault</h1>
-        <p class="header-subtitle">Manage raw compound fluids, pricing tiers, and barrel stock volumes</p>
+        <h1 class="header-title">{{ t('oils.pageTitle') }}</h1>
+        <p class="header-subtitle">{{ t('oils.pageSubtitle') }}</p>
       </div>
       <button type="button" class="btn btn-action-add" @click="handleOpenCreate">
-        + Add New Oil
+        {{ t('oils.addNew') }}
       </button>
     </header>
 
@@ -122,43 +125,41 @@ onActivated(() => { reloadData() })
             v-model="searchQuery" 
             type="text" 
             class="form-control-search" 
-            placeholder="Search by scent name or barcode..." 
+            :placeholder="t('oils.searchPlaceholder')" 
           />
         </div>
         <div class="filter-box">
-          <label for="filter-tier">Pricing Tier:</label>
+          <label for="filter-tier">{{ t('oils.tierLabel') }}</label>
           <select id="filter-tier" v-model="selectedTierFilter" class="form-select-filter">
-            <option value="all">All Tiers</option>
-            <option value="1">×1 Standard</option>
-            <option value="2">×2 Premium</option>
-            <option value="3">×3 Luxury</option>
+            <option value="all">{{ t('oils.allTiers') }}</option>
+            <option value="1">{{ t('oils.tier1') }}</option>
+            <option value="2">{{ t('oils.tier2') }}</option>
+            <option value="3">{{ t('oils.tier3') }}</option>
           </select>
         </div>
       </div>
 
       <section class="table-card">
-        <h3 class="card-title">Active Concentrate Warehouse Registry</h3>
+        <h3 class="card-title">{{ t('oils.tableTitle') }}</h3>
         <div class="table-scroll-wrapper">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Scent Concentrate</th>
-                <th>Barcode</th>
-                <th>Base Cost/ml</th>
-                <th>Tier</th>
-                <th>Volume Balance</th>
-                <th class="text-right">Actions</th>
+                <th>{{ t('oils.scent') }}</th>
+                <th>{{ t('oils.cost') }}</th>
+                <th>{{ t('oils.tier') }}</th>
+                <th>{{ t('oils.volume') }}</th>
+                <th class="text-right">{{ t('oils.actions') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="paginatedProducts.length === 0">
                 <td colspan="6" class="empty-table-state">
-                  {{ productsList.length === 0 ? 'No concentrate products found in vault database.' : 'No items match your search criteria.' }}
+                  {{ productsList.length === 0 ? t('oils.empty') : t('oils.noMatch') }}
                 </td>
               </tr>
               <tr v-for="p in paginatedProducts" :key="p.id" class="table-row">
                 <td class="font-bold text-highlight">💧 {{ p.name }}</td>
-                <td class="font-mono text-muted">{{ p.barcode || '—' }}</td>
                 <td>{{ p.costPerMl }} DA</td>
                 <td>
                   <span class="multiplier-badge">×{{ p.priceMultiplier }}</span>
@@ -167,8 +168,8 @@ onActivated(() => { reloadData() })
                   {{ p.stockMl ? p.stockMl.toFixed(1) : '0.0' }} ml
                 </td>
                 <td class="text-right actions-column">
-                  <button type="button" class="action-btn edit" @click="handleOpenEdit(p)">Edit</button>
-                  <button type="button" class="action-btn delete" @click="handleDelete(p.id, p.name)">Delete</button>
+                  <button type="button" class="action-btn edit" @click="handleOpenEdit(p)">{{ t('common.edit') }}</button>
+                  <button type="button" class="action-btn delete" @click="handleDelete(p.id, p.name)">{{ t('common.delete') }}</button>
                 </td>
               </tr>
             </tbody>
@@ -177,9 +178,9 @@ onActivated(() => { reloadData() })
 
         <div class="pagination-footer">
           <span class="pagination-info">
-            Showing <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> to 
-            <b>{{ Math.min(currentPage * itemsPerPage, filteredProducts.length) }}</b> of 
-            <b>{{ filteredProducts.length }}</b> oils
+            {{ t('dashboard.showing') }} <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> {{ t('dashboard.to') }} 
+            <b>{{ Math.min(currentPage * itemsPerPage, filteredProducts.length) }}</b> {{ t('dashboard.of') }} 
+            <b>{{ filteredProducts.length }}</b> {{ t('dashboard.products').toLowerCase() }}
           </span>
           
           <div class="pagination-buttons">
@@ -188,7 +189,7 @@ onActivated(() => { reloadData() })
               :disabled="currentPage === 1" 
               @click="changePage(currentPage - 1)"
             >
-              ◀ Previous
+              {{ t('dashboard.previous') }}
             </button>
             
             <span class="page-indicator">Page {{ currentPage }} of {{ totalPages }}</span>
@@ -198,7 +199,7 @@ onActivated(() => { reloadData() })
               :disabled="currentPage === totalPages" 
               @click="changePage(currentPage + 1)"
             >
-              Next ▶
+              {{ t('dashboard.next') }}
             </button>
           </div>
         </div>

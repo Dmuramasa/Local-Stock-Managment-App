@@ -1,127 +1,108 @@
-# 🏪 Scent Tracker (Lab System v2.0)
+# My Store Tracker
 
-A fast, lightweight, local-first desktop application designed for custom perfume mixing shops to trace sales, manage product inventory barrels, configure glassware assets, and monitor net benefits completely offline.
+My Store Tracker is a local-first desktop application for perfume and fragrance shops that need a reliable way to manage inventory, process sales, and monitor business performance without relying on cloud services.
 
----
+Built with Electron, Vue 3, Prisma, and SQLite, the app combines a polished desktop experience with a simple offline-first data model suitable for day-to-day store operations.
 
-## 🛠️ Tech Stack
+## Highlights
 
-* **Frontend UI:** Vue 3 (Vite / Electron Renderer layer) styled with clean TailwindCSS styles.
-* **Desktop Shell:** Electron (Node.js background main process layer handling local files).
-* **Database Engine:** SQLite (Self-contained local binary file database `dev.db`).
-* **Database ORM:** Prisma v7 (Type-safe Node.js database management client engine).
+- POS workflow for fast in-store sales and basket management
+- Inventory management for oils and glassware bottles
+- Real-time stock tracking and stock reduction on checkout
+- Sales history, refunds, and daily dashboard metrics
+- Multilingual UI with English, Arabic, and French support
+- Fully local data storage using SQLite and Prisma
 
----
+## Tech Stack
 
-## 📦 Database Design & Tables
+- Frontend: Vue 3, Vite
+- Desktop shell: Electron
+- Database: SQLite
+- ORM: Prisma
+- Internationalization: vue-i18n
+- Packaging: electron-builder
 
-The system manages metrics cleanly by separating raw perfume oil definitions from structural glassware physical sizes. It utilizes a **Historical Snapshot Pattern** inside the line-item rows to keep financial ledger analytics accurate over time.
+## Core Features
 
-### 1. `Product` Table (Perfume Oils)
-Stores your master catalog of liquid perfume oil concentrates and their pricing multiplier tiers.
+### Sales and checkout
+- Create and finalize sales from the POS view
+- Track item quantities, unit prices, and free/fidelity items
+- Restore stock correctly when a sale is voided
 
-| Column Name       | Data Type | Description                                 |
-| :---------------- | :-------- | :------------------------------------------ |
-| `id`              | Int (PK)  | Auto-incremented unique identity identifier.|
-| `barcode`         | String    | The physical product barcode (Unique index).|
-| `name`            | String    | Plain text name of the perfume oil concentrate.|
-| `costPerMl`       | Float     | Raw supplier wholesale purchase cost per milliliter (DA).|
-| `priceMultiplier` | Float     | Retail price multiplier scaling factor (e.g., 1.0, 2.0, 3.0).|
-| `stockMl`         | Float     | Remaining physical oil volume inside the shop barrel.|
+### Inventory management
+- Manage oil concentrates with stock volume and pricing tiers
+- Manage bottle and glassware options with capacity, pricing, and stock quantity
+- Keep product and bottle data synchronized with the sales workflow
 
-### 2. `Bottle` Table (Glassware Options)
-Stores physical empty glass bottle variants and target compound mixing balances.
+### Reporting and dashboard
+- View daily revenue and net profit
+- Review sales history and transaction details
+- Compare products and track performance trends
 
-| Column Name       | Data Type | Description                                 |
-| :---------------- | :-------- | :------------------------------------------ |
-| `id`              | Int (PK)  | Auto-incremented unique identity identifier.|
-| `name`            | String    | Display description (e.g., Imperial Flask). |
-| `capacityMl`      | Int       | Total fluid capacity capability of the glass.|
-| `oilPercentage`   | Int       | Target scent concentration formula ratio (%).|
-| `bottleCost`      | Float     | Expense cost to buy the empty glass shape.  |
-| `baseRetailPrice` | Float     | Base baseline customer retail price bound (DA).|
+## Project Structure
 
-### 3. `Sale` Table (Macro Invoices)
-The main transaction record tracking global information about a completed checkout receipt.
+- electron/: Electron main process and IPC handlers
+- prisma/: Prisma schema and migrations
+- src/main/: Electron main process entry
+- src/preload/: Preload bridge for secure IPC
+- src/renderer/: Vue renderer UI and components
 
-| Column Name    | Data Type | Description                                  |
-| :------------- | :-------- | :------------------------------------------- |
-| `id`           | Int (PK)  | Unique transaction invoice reference ID.     |
-| `totalRevenue` | Float     | Total gross money paid across this receipt.   |
-| `totalCost`    | Float     | Combined base cost of oils and glassware used.|
-| `createdAt`    | DateTime  | Database timestamp of the checkout visit.    |
+## Prerequisites
 
-### 4. `SaleItem` Table (Basket Breakdown)
-Individual basket rows representing unique custom mixtures. It utilizes snapshotting to lock prices in place against future inventory updates.
+- Node.js 18 or newer
+- npm 9 or newer
 
-| Column Name    | Data Type | Description                                  |
-| :------------- | :-------- | :------------------------------------------- |
-| `id`           | Int (PK)  | Auto-incremented line-item identifier.       |
-| `saleId`       | Int (FK)  | Links to the parent transaction `Sale.id`.    |
-| `productId`    | Int (FK)  | Links to the compound `Product.id`.          |
-| `bottleId`     | Int (FK)  | Links to the configuration `Bottle.id`.       |
-| `quantitySold` | Int       | Number of matching custom bottles mixed.     |
-| `priceAtSale`  | Float     | **Snapshot:** Unit retail price at checkout. |
-| `costAtSale`   | Float     | **Snapshot:** Production unit cost at checkout.|
+## Installation
 
----
-
-## ⚙️ Communication Architecture (IPC API API)
-
-Because your Vue frontend code running inside a browser cannot interact with local system storage directly, Electron acts as a secure native desktop API gateway using **Inter-Process Communication (IPC)** channels mapped directly across the context bridge layer (`window.api`):
-
-### 🧪 Products & Oils Channel
-* `window.api.createProduct(data)` $\rightarrow$ Registers a new oil compound row inside SQLite.
-* `window.api.getProducts()` $\rightarrow$ Fetches all available oils sorted with live milliliter counts.
-
-### 🍾 Glassware Bottles Channel
-* `window.api.createBottle(data)` $\rightarrow$ Commits a new glassware size structural template matrix.
-* `window.api.getBottles()` $\rightarrow$ Loads structural options to populate cashier selection drop-downs.
-
-### 💳 Cart, Checkout & Ledger Channel
-* `window.api.logSale(cartArray)` $\rightarrow$ Accepts clean shopping cart objects, calculates margins, saves invoice line rows, and subtracts liquid amounts from barrels.
-* `window.api.getDashboardSummary()` $\rightarrow$ Compiles daily KPI cards showing gross sales and net margins.
-* `window.api.getSalesReport(filters)` $\rightarrow$ Extracts historical lists with nested components for transaction histories.
-* `window.api.deleteSale(id)` $\rightarrow$ Voids a receipt and automatically returns raw oil volumes back to inventory.
-
-$$\text{Net Laboratory Benefit} = \sum (\text{Price At Sale} - \text{Cost At Sale}) \times \text{Quantity Sold}$$
-
----
-
-## 🚀 Execution & Maintenance
-
-Follow these sequential workflow instructions to start up, test, or repair your offline management hub terminal.
-
-### 1. Project Initialization
-Download package structural dependencies to construct your workspace node paths environment:
 ```bash
 npm install
+```
 
-2. Database Synchronization & Resets
+## Database Setup
 
-Apply code blueprints to deploy or update your local SQLite database tables via Prisma:
-Bash
+Apply the Prisma schema and generate the client:
 
-# Push schema updates directly down into your local dev.db file
+```bash
 npx prisma db push
-
-# Regenerate your type-safe Prisma client cache engine mapping strings
 npx prisma generate
+```
 
-    ⚠️ Database Maintenance Reset: If you make destructive database layout adjustments and get a structural configuration crash error, drop lock boundaries completely by running: npx prisma db push --force-reset
+If you need a fresh local database during development:
 
-3. Running the Data Control Panel Studio
+```bash
+npx prisma db push --force-reset
+```
 
-To view, update values, or modify stock records inside your SQLite database sheets manually via an interactive local browser GUI dashboard, spin up:
-Bash
+## Run the App
 
-npx prisma studio
+Start the desktop application in development mode:
 
-4. Running the Desktop Application Terminal
-
-Boot up Electron alongside your Vue UI renderer framework layer together in interactive offline development mode:
-Bash
-
+```bash
 npm run dev
+```
 
-***
+## Build for Production
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+Optional packaging commands are also available:
+
+```bash
+npm run build:win
+npm run build:mac
+npm run build:linux
+```
+
+## Development Notes
+
+- The renderer communicates with Electron through the preload bridge using window.api.
+- Sales and inventory operations are handled through dedicated IPC modules.
+- The UI supports runtime language switching through the i18n configuration.
+
+## License
+
+This project is intended for internal or small-business use and is not distributed as a commercial product by default.

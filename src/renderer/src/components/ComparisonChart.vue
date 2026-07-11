@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, onActivated , onBeforeUnmount } from 'vue'
+import { ref, computed, onActivated , onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Bar } from 'vue-chartjs'
 import {
   Chart as ChartJS,
@@ -10,6 +11,8 @@ import {
   Tooltip,
   Legend
 } from 'chart.js'
+
+const { t } = useI18n()
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 
@@ -61,14 +64,14 @@ const chartData = computed(() => {
       const matchItems = sale.items?.filter(item => String(item.product?.id) === String(prodId)) || []
       return sum + matchItems.reduce((iSum, item) => iSum + (item.quantitySold || 0), 0)
     }, 0)
-    return { name: product?.name || 'Unknown', units: totalUnitsSold }
+    return { name: product?.name || t('common.unknown'), units: totalUnitsSold }
   })
 
   return {
     labels: selectedData.map(d => d.name),
     datasets: [
       {
-        label: 'Units Sold',
+        label: t('dashboard.unitsSold'),
         backgroundColor: ['#c084fc', '#a855f7', '#818cf8', '#6366f1', '#4f46e5'],
         borderRadius: 6,
         data: selectedData.map(d => d.units)
@@ -94,7 +97,7 @@ const chartOptions = {
 <template>
   <div class="chart-card">
     <div class="chart-header">
-      <h4 class="chart-title">Volume Product Comparison (Max 5)</h4>
+      <h4 class="chart-title">{{ t('dashboard.comparisonTitle') }}</h4>
       
       <div class="searchable-dropdown" ref="dropdownRef">
         <button 
@@ -103,7 +106,7 @@ const chartOptions = {
           @click="isDropdownOpen = !isDropdownOpen"
         >
           <span>
-            {{ selectedProducts.length === 0 ? 'Select Products...' : `${selectedProducts.length} Selected` }}
+            {{ selectedProducts.length === 0 ? t('dashboard.selectProducts') : t('dashboard.selectedCount', { count: selectedProducts.length }) }}
           </span>
           <span class="chevron-icon">▼</span>
         </button>
@@ -114,7 +117,7 @@ const chartOptions = {
               type="text" 
               v-model="dropdownSearchQuery" 
               class="dropdown-search-field" 
-              placeholder="🔍 Filter matching products..." 
+              :placeholder="t('dashboard.filterProductsPlaceholder')" 
               @click.stop
             />
           </div>
@@ -149,14 +152,14 @@ const chartOptions = {
         class="active-product-pill"
         @click="handleToggle(prodId)"
       >
-        {{ props.products.find(p => String(p.id) === String(prodId))?.name || 'Unknown' }}
+        {{ props.products.find(p => String(p.id) === String(prodId))?.name || t('common.unknown') }}
         <span class="remove-pill-x">✕</span>
       </span>
     </div>
 
     <div class="chart-wrapper">
       <p v-if="selectedProducts.length === 0" class="empty-notice">
-        Select products above to generate comparative distribution bars.
+        {{ t('dashboard.comparePrompt') }}
       </p>
       <Bar v-else :data="chartData" :options="chartOptions" />
     </div>

@@ -1,11 +1,14 @@
 <script setup>
-import { ref, onMounted, onActivated , computed, watch } from 'vue'
+import { ref, onActivated , computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TimelineChart from './TimelineChart.vue'
 import ComparisonChart from './ComparisonChart.vue'
 
+const { t } = useI18n()
+
 // API Data States
 const todayRevenue = ref(0)
-const totalProfit = ref(0)
+const todayNetProfit = ref(0)
 const glassStockCount = ref(0)
 const pastSales = ref([])
 const productsList = ref([])
@@ -29,7 +32,7 @@ const loadDashboardData = async () => {
   const summary = await window.api.getDashboardSummary?.()
   if (summary?.success) {
     todayRevenue.value = summary.data.revenueToday || 0
-    totalProfit.value = summary.data.totalProfit || 0
+    todayNetProfit.value = summary.data.netProfitToday ?? summary.data.totalProfit ?? 0
     glassStockCount.value = summary.data.glassStockTotal || 0
   }
 
@@ -45,7 +48,17 @@ const loadDashboardData = async () => {
 }
 
 const oilProductsStock = computed(() => {
-  return productsList.value.filter(p => p.type === 'oil' || p.category === 'oil')
+  return productsList.value.filter((product) => product && (product.name || product.id !== undefined))
+})
+
+const oilProductCount = computed(() => {
+  return oilProductsStock.value.length
+})
+
+const oilStockUnits = computed(() => {
+  return oilProductsStock.value.reduce((total, product) => {
+    return total + Number(product?.stockMl ?? product?.stock ?? 0)
+  }, 0)
 })
 
 // 1. Master Filtered Array (Search + Dates)
@@ -102,7 +115,7 @@ const handleToggleComparison = (id) => {
     comparisonSelectedProducts.value.splice(index, 1)
   } else {
     if (comparisonSelectedProducts.value.length >= 5) {
-      alert('You can select a maximum of 5 products to compare simultaneously.')
+      alert(t('dashboard.maxCompare'))
       return
     }
     comparisonSelectedProducts.value.push(id)
@@ -115,7 +128,7 @@ const clearDateRange = () => {
 }
 
 const cancelSale = async (id) => {
-  if (!confirm('Cancel this receipt and return assets to stock?')) return
+  if (!confirm(t('dashboard.cancelConfirm'))) return
   const res = await window.api.deleteSale?.(id)
   if (res?.success) loadDashboardData()
 }
@@ -133,42 +146,22 @@ const closeDetailsModal = () => {
 
 // Helper calculation to isolate profit margins per single product item inside the template scope
 const calculateItemProfit = (item) => {
-  // 1. Compute dynamic oil volume & cost
-  const bottleSizeMl = item?.bottle?.capacity ?? item?.bottle?.volume ?? 100
-  const oilPercentage = item?.product?.percentage ?? item?.product?.ratio ?? 30
-  const oilCostPerMl = item?.product?.baseCost ?? 1
+  const quantitySold = Number(item?.quantitySold ?? 1)
+  const unitPrice = Number(item?.priceAtSale ?? item?.pricePaid ?? item?.price ?? 0)
+  const unitCost = Number(item?.costAtSale ?? 0)
 
-  const oilUsedInMl = bottleSizeMl * (oilPercentage / 100)
-  const totalOilCostPerBottle = oilUsedInMl * oilCostPerMl
-
-  // 2. Compute total production cost per bottle (Glass + Oil + Fixed Alcohol)
-  const glassCost = item?.bottle?.cost ?? 10
-  const alcoholCost = 10
-  const totalProductionCostPerBottle = glassCost + totalOilCostPerBottle + alcoholCost
-
-  // 3. Evaluate real revenue (ensuring 0 DA is preserved for loyalty items)
-  const basePrice = item?.pricePaid ?? item?.price ?? 0
-  const multiplier = item?.multiplier ?? item?.tier ?? 1
-  const quantitySold = item?.quantitySold ?? 1
-
-  const scaledSellingPricePerBottle = item?.isFidelity || item?.isFree || basePrice === 0
-    ? 0
-    : basePrice * multiplier
-
-  // 4. Return total net item margin multiplied by item.quantitySold
-  return (scaledSellingPricePerBottle - totalProductionCostPerBottle) * quantitySold
+  if (item?.isFidelity || item?.isFree || unitPrice === 0) {
+    return 0
   }
+
+  return (unitPrice - unitCost) * quantitySold
+}
 
 // Loops through all products in a selected receipt block to provide the global aggregate profit metric
 const calculateTotalSaleProfit = (sale) => {
   if (!sale || !sale.items) return 0
   return sale.items.reduce((sum, item) => sum + calculateItemProfit(item), 0)
 }
-
-// Global dynamically synchronized frontend profit value accumulator 
-const calculatedTotalProfit = computed(() => {
-  return filteredSales.value.reduce((sum, sale) => sum + calculateTotalSaleProfit(sale), 0)
-})
 
 onActivated(() => {
   loadDashboardData()
@@ -181,38 +174,36 @@ onActivated(() => {
       <div class="header-title">
         <span class="icon">📊</span>
         <div>
-          <h2>Store Analytics Vault</h2>
-          <p class="subtitle">Track operational stocks, overall profit matrix values, and performance trends</p>
+          <h2>{{ t('dashboard.title') }}</h2>
+          <p class="subtitle">{{ t('dashboard.subtitle') }}</p>
         </div>
       </div>
     </header>
 
     <section class="metrics-grid">
       <div class="metric-card gold-border">
-        <span class="metric-label">Accumulated Net Profit</span>
-        <h3 class="metric-value text-gold">{{ calculatedTotalProfit.toLocaleString() }} <span class="currency">DA</span></h3>
+        <span class="metric-label">{{ t('dashboard.profit') }}</span>
+        <h3 class="metric-value text-gold">{{ todayNetProfit.toLocaleString() }} <span class="currency">{{ t('common.currencyDa') }}</span></h3>
       </div>
       
       <div class="metric-card product-stock-card">
-        <span class="metric-label">Active Oil Stock Levels</span>
+        <span class="metric-label">{{ t('dashboard.oilStock') }}</span>
+        <h3 class="metric-value text-blue">{{ oilProductCount }} <span class="currency">{{ t('dashboard.products') }}</span></h3>
         <div class="product-stock-list">
-          <div v-if="oilProductsStock.length === 0" class="no-stock-notice">No oil products found.</div>
-          <div v-for="prod in oilProductsStock" :key="prod.id" class="product-stock-row">
-            <span class="p-name">💧 {{ prod.name }}</span>
-            <span class="p-count" :class="{ 'text-danger': prod.stock <= 5 }">
-              {{ prod.stock }} <small>Units</small>
-            </span>
+          <div class="product-stock-row">
+            <span class="p-name">📦 {{ t('dashboard.totalUnits') }}</span>
+            <span class="p-count">{{ oilStockUnits.toLocaleString() }} <small>{{ t('dashboard.ml') }}</small></span>
           </div>
         </div>
       </div>
 
       <div class="metric-card">
-        <span class="metric-label">Glassware Stock</span>
-        <h3 class="metric-value text-purple">{{ glassStockCount }} <span class="currency">Units</span></h3>
+        <span class="metric-label">{{ t('dashboard.glassStock') }}</span>
+        <h3 class="metric-value text-purple">{{ glassStockCount }} <span class="currency">{{ t('dashboard.units') }}</span></h3>
       </div>
       <div class="metric-card">
-        <span class="metric-label">Today's Revenue</span>
-        <h3 class="metric-value text-green">{{ todayRevenue.toLocaleString() }} <span class="currency">DA</span></h3>
+        <span class="metric-label">{{ t('dashboard.revenue') }}</span>
+        <h3 class="metric-value text-green">{{ todayRevenue.toLocaleString() }} <span class="currency">{{ t('common.currencyDa') }}</span></h3>
       </div>
     </section>
 
@@ -223,23 +214,23 @@ onActivated(() => {
 
     <section class="table-card">
       <div class="table-card-header">
-        <h3 class="panel-title">Active Transaction Registry</h3>
+        <h3 class="panel-title">{{ t('dashboard.registryTitle') }}</h3>
         <div class="table-toolbar">
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input v-model="searchQuery" type="text" class="form-control-search" placeholder="Search entries..." />
+            <input v-model="searchQuery" type="text" class="form-control-search" :placeholder="t('dashboard.searchPlaceholder')" />
           </div>
           
           <div class="date-range-group">
             <div class="date-input-field">
-              <span class="field-lbl">From:</span>
+              <span class="field-lbl">{{ t('dashboard.from') }}</span>
               <input v-model="startDate" type="date" class="form-date-filter" />
             </div>
             <div class="date-input-field">
-              <span class="field-lbl">To:</span>
+              <span class="field-lbl">{{ t('dashboard.to') }}</span>
               <input v-model="endDate" type="date" class="form-date-filter" :min="startDate" />
             </div>
-            <button v-if="startDate || endDate" @click="clearDateRange" class="btn-reset" type="button">Reset</button>
+            <button v-if="startDate || endDate" @click="clearDateRange" class="btn-reset" type="button">{{ t('dashboard.reset') }}</button>
           </div>
         </div>
       </div>
@@ -248,16 +239,16 @@ onActivated(() => {
         <table class="data-table">
           <thead>
             <tr>
-              <th>Receipt ID</th>
-              <th>Timestamp</th>
-              <th>Items Breakdown</th>
-              <th>Settled Value</th>
-              <th class="text-right">Action Management</th>
+              <th>{{ t('dashboard.receiptId') }}</th>
+              <th>{{ t('dashboard.timestamp') }}</th>
+              <th>{{ t('dashboard.items') }}</th>
+              <th>{{ t('dashboard.settled') }}</th>
+              <th class="text-right">{{ t('dashboard.actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="paginatedSales.length === 0">
-              <td colspan="5" class="empty-table-state">No matching transactions found within this interval scope.</td>
+              <td colspan="5" class="empty-table-state">{{ t('dashboard.empty') }}</td>
             </tr>
             <tr v-for="sale in paginatedSales" :key="sale.id" class="table-row">
               <td class="font-bold text-white">#{{ sale.id }}</td>
@@ -268,8 +259,8 @@ onActivated(() => {
               <td>
                 <div class="inline-items-list">
                   <div v-for="item in sale.items" :key="item.id" class="inline-item-badge">
-                    <span>💧 <b>{{ item.product?.name || 'Concentrate' }}</b></span>
-                    <span class="text-muted text-xs">({{ item.bottle?.name || 'Standard' }})</span>
+                    <span>💧 <b>{{ item.product?.name || t('dashboard.unknownConcentrate') }}</b></span>
+                    <span class="text-muted text-xs">({{ item.bottle?.name || t('common.unknown') }})</span>
                     <span class="qty-tag">×{{ item.quantitySold }}</span>
                   </div>
                 </div>
@@ -277,8 +268,8 @@ onActivated(() => {
               <td class="font-mono font-bold text-accent">{{ sale.totalRevenue.toLocaleString() }} DA</td>
               <td class="text-right">
                 <div class="action-btn-group">
-                  <button type="button" @click="openSaleDetails(sale)" class="btn-action-view">Details</button>
-                  <button type="button" @click="cancelSale(sale.id)" class="btn-action-void">Void</button>
+                  <button type="button" @click="openSaleDetails(sale)" class="btn-action-view">{{ t('dashboard.details') }}</button>
+                  <button type="button" @click="cancelSale(sale.id)" class="btn-action-void">{{ t('dashboard.void') }}</button>
                 </div>
               </td>
             </tr>
@@ -288,15 +279,15 @@ onActivated(() => {
 
       <div class="pagination-footer">
         <span class="pagination-info">
-          Showing <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> to 
-          <b>{{ Math.min(currentPage * itemsPerPage, filteredSales.length) }}</b> of 
-          <b>{{ filteredSales.length }}</b> entries
+          {{ t('dashboard.showing') }} <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> {{ t('dashboard.to') }} 
+          <b>{{ Math.min(currentPage * itemsPerPage, filteredSales.length) }}</b> {{ t('dashboard.of') }} 
+          <b>{{ filteredSales.length }}</b> {{ t('dashboard.entries') }}
         </span>
         
         <div class="pagination-buttons">
-          <button class="btn-page" :disabled="currentPage === 1" @click="changePage(currentPage - 1)">◀ Previous</button>
-          <span class="page-indicator">Page {{ currentPage }} of {{ totalPages }}</span>
-          <button class="btn-page" :disabled="currentPage === totalPages" @click="changePage(currentPage + 1)">Next ▶</button>
+          <button class="btn-page" :disabled="currentPage === 1" @click="changePage(currentPage - 1)">{{ t('dashboard.previous') }}</button>
+          <span class="page-indicator">{{ t('dashboard.page') }} {{ currentPage }} {{ t('dashboard.ofPages') }} {{ totalPages }}</span>
+          <button class="btn-page" :disabled="currentPage === totalPages" @click="changePage(currentPage + 1)">{{ t('dashboard.next') }}</button>
         </div>
       </div>
     </section>
@@ -305,32 +296,32 @@ onActivated(() => {
       <div class="modal-surface-card">
         <div class="modal-header">
           <div>
-            <h3 class="modal-title">Receipt Details Reference</h3>
-            <span class="modal-subtitle">Invoice ID: #{{ activeSelectedSale.id }} • {{ new Date(activeSelectedSale.createdAt).toLocaleString() }}</span>
+            <h3 class="modal-title">{{ t('dashboard.detailsTitle') }}</h3>
+            <span class="modal-subtitle">{{ t('dashboard.detailsSubtitle', { id: activeSelectedSale.id, date: new Date(activeSelectedSale.createdAt).toLocaleString() }) }}</span>
           </div>
           <button type="button" class="modal-close-btn" @click="closeDetailsModal">✕</button>
         </div>
 
         <div class="modal-body-content">
-          <h4 class="section-title-tag">Ordered Registry Slices</h4>
+          <h4 class="section-title-tag">{{ t('dashboard.orderedSlices') }}</h4>
           <div class="modal-items-grid">
             <div v-for="item in activeSelectedSale.items" :key="item.id" class="modal-item-row-card">
               <div class="item-primary-info">
                 <span class="item-icon-tag">💧</span>
                 <div>
-                  <div class="item-title-name">{{ item.product?.name || 'Unknown Concentrate' }}</div>
-                  <div class="item-sub-desc">Glassware Variant: <span class="text-white">{{ item.bottle?.name || 'N/A' }}</span></div>
+                  <div class="item-title-name">{{ item.product?.name || t('dashboard.unknownConcentrate') }}</div>
+                  <div class="item-sub-desc">{{ t('dashboard.glasswareVariant') }} <span class="text-white">{{ item.bottle?.name || t('common.unknown') }}</span></div>
                 </div>
               </div>
               
               <div class="item-breakdown-metrics">
                 <div class="metric-pill-block">
-                  <span class="lbl">Volume Traded</span>
-                  <span class="val">{{ item.quantitySold }} <small>ml</small></span>
+                  <span class="lbl">{{ t('dashboard.volumeTraded') }}</span>
+                  <span class="val">{{ item.quantitySold }} <small>{{ t('dashboard.ml') }}</small></span>
                 </div>
                 <div class="metric-pill-block">
-                  <span class="lbl">Item Margin Net</span>
-                  <span class="val text-gold">{{ calculateItemProfit(item).toLocaleString() }} DA</span>
+                  <span class="lbl">{{ t('dashboard.itemMargin') }}</span>
+                  <span class="val text-gold">{{ calculateItemProfit(item).toLocaleString() }} {{ t('common.currencyDa') }}</span>
                 </div>
               </div>
             </div>
@@ -338,12 +329,12 @@ onActivated(() => {
 
           <div class="modal-summary-panel-matrix">
             <div class="summary-sub-box">
-              <span class="lbl">Gross Turnover Value</span>
-              <span class="val text-green">{{ activeSelectedSale.totalRevenue.toLocaleString() }} DA</span>
+              <span class="lbl">{{ t('dashboard.grossTurnover') }}</span>
+              <span class="val text-green">{{ activeSelectedSale.totalRevenue.toLocaleString() }} {{ t('common.currencyDa') }}</span>
             </div>
             <div class="summary-sub-box highlighted-profit-box">
-              <span class="lbl">Net Accumulation Profit</span>
-              <span class="val text-gold">{{ calculateTotalSaleProfit(activeSelectedSale).toLocaleString() }} DA</span>
+              <span class="lbl">{{ t('dashboard.netProfit') }}</span>
+              <span class="val text-gold">{{ calculateTotalSaleProfit(activeSelectedSale).toLocaleString() }} {{ t('common.currencyDa') }}</span>
             </div>
           </div>
         </div>

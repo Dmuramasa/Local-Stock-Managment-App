@@ -37,11 +37,11 @@ export function registerSaleHandlers() {
             throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
           }
 
-          // Flat base rate for compounding alcohol per ML (e.g., 0.5 DA)
-          const ALCOHOL_COST_PER_ML = 0.5;
+          // Fixed alcohol cost per bottle to match the store margin model
+          const ALCOHOL_COST_PER_BOTTLE = parseFloat(process.env.ALCHOHOL_STANDARD_PRICE) || 10.0;
 
           const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
-          const totalAlcoholCost = alcoholVolumeNeeded * ALCOHOL_COST_PER_ML;
+          const totalAlcoholCost = ALCOHOL_COST_PER_BOTTLE * qty;
           const totalEmptyGlassCost = bottle.bottleCost * qty;
 
           // Unit financial snapshots for this specific line item
@@ -65,6 +65,12 @@ export function registerSaleHandlers() {
           await tx.product.update({
             where: { id: product.id },
             data: { stockMl: { decrement: pureOilVolumeNeeded } },
+          });
+
+          // Deduct the sold physical bottles from bottle inventory
+          await tx.bottle.update({
+            where: { id: bottle.id },
+            data: { stock: { decrement: qty } },
           });
         }
 
@@ -165,6 +171,11 @@ export function registerSaleHandlers() {
             where: { id: item.productId },
             data: { stockMl: { increment: pureOilToReturn } },
           });
+
+          await tx.bottle.update({
+            where: { id: item.bottleId },
+            data: { stock: { increment: item.quantitySold } },
+          });
         }
 
         // OnDelete: Cascade rule in your schema handles dropping the sub item lines automatically
@@ -224,6 +235,10 @@ export function registerSaleHandlers() {
             lte: endOfToday,
           },
         },
+        select: {
+          totalRevenue: true,
+          totalCost: true,
+        },
       });
 
       let revenueToday = 0;
@@ -248,6 +263,7 @@ export function registerSaleHandlers() {
         success: true,
         data: {
           revenueToday,
+          netProfitToday: revenueToday - costToday,
           totalProfit: (allTotals._sum.totalRevenue || 0) - (allTotals._sum.totalCost || 0),
           productCount,
           glassStockTotal,

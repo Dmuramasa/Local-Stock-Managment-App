@@ -15,6 +15,7 @@ export function registerBottleHandlers() {
           oilPercentage: parseFloat(bottleData.oilPercentage) || 30.0, // Default 30% concentration
           bottleCost: parseFloat(bottleData.bottleCost),
           baseRetailPrice: parseFloat(bottleData.baseRetailPrice),
+          stock: parseInt(bottleData.stock) || 0,
           imagePath: bottleData.imagePath || null,
         },
       });
@@ -76,6 +77,7 @@ export function registerBottleHandlers() {
           oilPercentage: updateData.oilPercentage ? parseFloat(updateData.oilPercentage) : undefined,
           bottleCost: updateData.bottleCost ? parseFloat(updateData.bottleCost) : undefined,
           baseRetailPrice: updateData.baseRetailPrice ? parseFloat(updateData.baseRetailPrice) : undefined,
+          stock: updateData.stock !== undefined ? parseInt(updateData.stock) : undefined,
           imagePath: updateData.imagePath !== undefined ? updateData.imagePath : undefined,
         },
       });

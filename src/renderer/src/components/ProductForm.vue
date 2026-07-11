@@ -1,11 +1,14 @@
 <!-- src/renderer/src/components/ProductForm.vue -->
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps({
   productData: {
     type: Object,
-    default: () => ({ barcode: '', name: '', costPerMl: '', priceMultiplier: 1, stockMl: '' })
+    default: () => ({ barcode: '00000', name: '', costPerMl: '', priceMultiplier: 1, stockMl: '' })
   },
   isEditing: {
     type: Boolean,
@@ -18,8 +21,8 @@ const emit = defineEmits(['saved', 'cancel'])
 const currentProduct = ref({ ...props.productData })
 
 const handleSubmit = async () => {
-  if (!currentProduct.value.barcode || !currentProduct.value.name || !currentProduct.value.costPerMl || !currentProduct.value.stockMl) {
-    return alert('Please fill in all product form fields.')
+  if ( !currentProduct.value.name || !currentProduct.value.costPerMl || !currentProduct.value.stockMl) {
+    return alert(t('oils.formAlert'))
   }
 
   const payload = {
@@ -38,7 +41,7 @@ const handleSubmit = async () => {
   }
 
   if (res?.success) {
-    emit('saved', props.isEditing ? 'Oil specifications modified.' : 'Perfume oil registered successfully.')
+    emit('saved', props.isEditing ? t('oils.formSubmitEdit') : t('oils.formSubmitCreate'))
   }
 }
 </script>
@@ -47,28 +50,25 @@ const handleSubmit = async () => {
   <div class="popup-backdrop" @click.self="emit('cancel')">
     <section class="form-card popup-window">
       <div class="form-header">
-        <h3 class="card-title">{{ isEditing ? 'Modify Oil Properties' : 'Add New Oil Concentrate' }}</h3>
+        <h3 class="card-title">{{ isEditing ? t('oils.formTitleEdit') : t('oils.formTitleCreate') }}</h3>
         <button type="button" class="btn-close" @click="emit('cancel')">✕</button>
       </div>
       
       <form @submit.prevent="handleSubmit" class="form-layout">
-        <div class="input-group">
-          <label for="p-barcode">Barcode Identifier</label>
-          <input id="p-barcode" v-model="currentProduct.barcode" type="text" class="form-control" placeholder="e.g., 613000..." />
-        </div>
+       
 
         <div class="input-group">
-          <label for="p-name">Concentrate Name</label>
+          <label for="p-name">{{ t('oils.formName') }}</label>
           <input id="p-name" v-model="currentProduct.name" type="text" class="form-control" placeholder="e.g., Bleu de Chanel Oil" />
         </div>
 
         <div class="input-row">
           <div class="input-group">
-            <label for="p-cost">Cost / ml (DA)</label>
+            <label for="p-cost">{{ t('oils.formCost') }}</label>
             <input id="p-cost" v-model.number="currentProduct.costPerMl" type="number" step="0.01" class="form-control" placeholder="12.00" />
           </div>
           <div class="input-group">
-            <label for="p-stock">Stock Capacity (ml)</label>
+            <label for="p-stock">{{ t('oils.formStock') }}</label>
             <input id="p-stock" v-model.number="currentProduct.stockMl" type="number" step="0.1" class="form-control" placeholder="1000" />
           </div>
         </div>
@@ -76,14 +76,14 @@ const handleSubmit = async () => {
         <div class="input-group">
           <label for="p-tier">Pricing Multiplier Tier</label>
           <select id="p-tier" v-model.number="currentProduct.priceMultiplier" class="form-select">
-            <option :value="1">×1 Standard Option</option>
-            <option :value="2">×2 Premium Choice</option>
-            <option :value="3">×3 Luxury Tier</option>
+            <option :value="1">{{ t('oils.formTier1') }}</option>
+            <option :value="2">{{ t('oils.formTier2') }}</option>
+            <option :value="3">{{ t('oils.formTier3') }}</option>
           </select>
         </div>
 
         <button type="submit" class="btn btn-primary">
-          {{ isEditing ? 'Apply Changes' : 'Save Concentrate Entry' }}
+          {{ isEditing ? t('oils.formSubmitEdit') : t('oils.formSubmitCreate') }}
         </button>
       </form>
     </section>

@@ -1,10 +1,13 @@
 <!-- src/renderer/src/App.vue -->
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PosView from './components/PosView.vue'
 import DashboardView from './components/DashboardView.vue'
 import OilsView from './components/OilsView.vue'
 import GlasswareView from './components/GlasswareView.vue'
+
+const { t, locale } = useI18n()
 
 // Reactive state tracking the active page view row
 const currentView = ref('pos')
@@ -14,6 +17,10 @@ const views = {
   oils: OilsView,
   glassware: GlasswareView,
   dashboard: DashboardView
+}
+
+const switchLanguage = (lang) => {
+  locale.value = lang
 }
 </script>
 
@@ -25,8 +32,8 @@ const views = {
       <div class="sidebar-top">
         <!-- Logo Branding -->
         <div class="brand-container">
-          <h2 class="brand-title">Scent Tracker</h2>
-          <span class="brand-version">v2.0 • LAB SYSTEM</span>
+          <h2 class="brand-title">{{ t('sidebar.brand') }}</h2>
+          <span class="brand-version">{{ t('sidebar.version') }}</span>
         </div>
 
         <!-- Navigation Links -->
@@ -37,7 +44,7 @@ const views = {
             :class="['nav-link', currentView === 'pos' ? 'active' : '']"
           >
             <span class="nav-icon">🧪</span> 
-            <span class="nav-text">Mixing Bay (POS)</span>
+            <span class="nav-text">{{ t('sidebar.pos') }}</span>
           </button>
 
           <button 
@@ -46,7 +53,7 @@ const views = {
             :class="['nav-link', currentView === 'oils' ? 'active' : '']"
           >
             <span class="nav-icon">🛢️</span> 
-            <span class="nav-text">Oil Vault</span>
+            <span class="nav-text">{{ t('sidebar.oils') }}</span>
           </button>
 
           <button 
@@ -55,7 +62,7 @@ const views = {
             :class="['nav-link', currentView === 'glassware' ? 'active' : '']"
           >
             <span class="nav-icon">🍾</span> 
-            <span class="nav-text">Glassware Blueprints</span>
+            <span class="nav-text">{{ t('sidebar.glassware') }}</span>
           </button>
 
           <button 
@@ -64,17 +71,25 @@ const views = {
             :class="['nav-link', currentView === 'dashboard' ? 'active' : '']"
           >
             <span class="nav-icon">📜</span> 
-            <span class="nav-text">Ledgers & Reports</span>
+            <span class="nav-text">{{ t('sidebar.dashboard') }}</span>
           </button>
         </nav>
       </div>
 
       <!-- User/Profile Footer Status -->
       <footer class="sidebar-footer">
+        <div class="language-switcher">
+          <span class="language-label">{{ t('sidebar.language') }}</span>
+          <div class="language-buttons">
+            <button type="button" :class="['lang-btn', locale === 'en' ? 'active' : '']" @click="switchLanguage('en')">EN</button>
+            <button type="button" :class="['lang-btn', locale === 'fr' ? 'active' : '']" @click="switchLanguage('fr')">FR</button>
+            <button type="button" :class="['lang-btn', locale === 'ar' ? 'active' : '']" @click="switchLanguage('ar')">AR</button>
+          </div>
+        </div>
         <div class="avatar">A</div>
         <div class="profile-info">
-          <p class="profile-name">Admin Lab</p>
-          <span class="profile-role">Cashier Mode</span>
+          <p class="profile-name">{{ t('sidebar.admin') }}</p>
+          <span class="profile-role">{{ t('sidebar.cashier') }}</span>
         </div>
       </footer>
     </aside>
@@ -196,8 +211,43 @@ const views = {
   padding-top: 16px;
   padding-left: 4px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
+}
+.language-switcher {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.language-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.language-buttons {
+  display: flex;
+  gap: 8px;
+}
+.lang-btn {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-light);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+.lang-btn.active {
+  background-color: var(--bg-item-active);
+  color: var(--text-white);
+}
+.profile-info {
+  display: flex;
+  flex-direction: column;
 }
 .avatar {
   width: 32px;

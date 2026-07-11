@@ -1,11 +1,14 @@
 <!-- src/renderer/src/components/GlasswareForm.vue -->
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps({
   bottleData: {
     type: Object,
-    default: () => ({ name: '', capacityMl: '', bottleCost: '', baseRetailPrice: '', imagePath: '' })
+    default: () => ({ name: '', capacityMl: '', bottleCost: '', baseRetailPrice: '', stock: '', imagePath: '' })
   },
   isEditing: {
     type: Boolean,
@@ -40,7 +43,7 @@ const removeSelectedImage = () => {
 
 const handleSubmit = async () => {
   if (!currentBottle.value.name || !currentBottle.value.capacityMl || !currentBottle.value.bottleCost || !currentBottle.value.baseRetailPrice) {
-    return alert('Please fill out all bottle fields.')
+    return alert(t('glassware.formAlert'))
   }
   
   const completePayload = {
@@ -48,6 +51,7 @@ const handleSubmit = async () => {
     capacityMl: Number(currentBottle.value.capacityMl),
     bottleCost: Number(currentBottle.value.bottleCost),
     baseRetailPrice: Number(currentBottle.value.baseRetailPrice),
+    stock: Number(currentBottle.value.stock || 0),
     imagePath: currentBottle.value.imagePath,
     oilPercentage: 30
   }
@@ -60,7 +64,7 @@ const handleSubmit = async () => {
   }
 
   if (res?.success) {
-    emit('saved', props.isEditing ? 'Blueprint updated.' : 'Blueprint saved successfully.')
+    emit('saved', props.isEditing ? t('glassware.formSubmitEdit') : t('glassware.formSubmitCreate'))
   }
 }
 </script>
@@ -70,43 +74,48 @@ const handleSubmit = async () => {
   <div class="popup-backdrop" @click.self="emit('cancel')">
     <section class="form-card popup-window">
       <div class="form-header">
-        <h3 class="card-title">{{ isEditing ? 'Edit Glass Blueprint' : 'Add New Glass Container' }}</h3>
+        <h3 class="card-title">{{ isEditing ? t('glassware.formTitleEdit') : t('glassware.formTitleCreate') }}</h3>
         <button type="button" class="btn-close" @click="emit('cancel')">✕</button>
       </div>
       
       <form @submit.prevent="handleSubmit" class="form-layout">
         <div class="input-group">
-          <label for="b-name">Glass Variant Name</label>
+          <label for="b-name">{{ t('glassware.formName') }}</label>
           <input id="b-name" v-model="currentBottle.name" type="text" class="form-control" placeholder="e.g., Imperial Crystal Flask" />
         </div>
 
         <div class="input-row">
           <div class="input-group">
-            <label for="b-capacity">Capacity (ml)</label>
+            <label for="b-capacity">{{ t('glassware.formCapacity') }}</label>
             <input id="b-capacity" v-model.number="currentBottle.capacityMl" type="number" class="form-control" placeholder="50" />
           </div>
           <div class="input-group">
-            <label>Ratio Standard</label>
-            <div class="static-badge-input">30% Ratio Enforced</div>
+            <label>{{ t('glassware.formRatio') }}</label>
+            <div class="static-badge-input">{{ t('glassware.formRatioValue') }}</div>
           </div>
         </div>
 
         <div class="input-row">
           <div class="input-group">
-            <label for="b-cost">Empty Glass Cost (DA)</label>
+            <label for="b-cost">{{ t('glassware.formCost') }}</label>
             <input id="b-cost" v-model.number="currentBottle.bottleCost" type="number" class="form-control" placeholder="150" />
           </div>
           <div class="input-group">
-            <label for="b-retail">Base Retail Price (DA)</label>
+            <label for="b-retail">{{ t('glassware.formRetail') }}</label>
             <input id="b-retail" v-model.number="currentBottle.baseRetailPrice" type="number" class="form-control" placeholder="450" />
           </div>
+        </div>
+
+        <div class="input-group">
+          <label for="b-stock">{{ t('glassware.formStock') }}</label>
+          <input id="b-stock" v-model.number="currentBottle.stock" type="number" min="0" class="form-control" placeholder="0" />
         </div>
 
         <div class="input-group">
           <label>Product Catalog Reference Image</label>
           <div v-if="!currentBottle.imagePath" class="image-upload-dropzone" @click="triggerFilePicker">
             <span class="upload-icon">📷</span>
-            <span class="upload-text">Select Image from Desktop Folder</span>
+            <span class="upload-text">{{ t('glassware.formImagePlaceholder') }}</span>
           </div>
           
           <div v-else class="preview-panel-container">
@@ -115,14 +124,14 @@ const handleSubmit = async () => {
               <button type="button" class="btn-clear-img" @click="removeSelectedImage">✕</button>
             </div>
             <div class="preview-meta-details">
-              <p class="file-status-label">✓ Absolute Path Active</p>
+              <p class="file-status-label">{{ t('glassware.formImageActive') }}</p>
               <code class="file-path-display">{{ currentBottle.imagePath }}</code>
             </div>
           </div>
         </div>
 
         <button type="submit" class="btn btn-primary">
-          {{ isEditing ? 'Save Blueprint Alterations' : 'Commit Bottle Blueprint' }}
+          {{ isEditing ? t('glassware.formSubmitEdit') : t('glassware.formSubmitCreate') }}
         </button>
       </form>
     </section>

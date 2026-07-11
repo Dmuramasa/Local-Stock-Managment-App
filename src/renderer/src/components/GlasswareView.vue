@@ -1,6 +1,9 @@
 <script setup>
-import { ref, onMounted, onActivated , computed, watch } from 'vue'
+import { ref, onActivated, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import GlasswareForm from './GlasswareForm.vue'
+
+const { t } = useI18n()
 
 const bottlesList = ref([])
 const alertInfo = ref('')
@@ -105,7 +108,7 @@ const changePage = (page) => {
 
 const handleOpenCreate = () => {
   isEditMode.value = false
-  editingBottle.value = { name: '', capacityMl: '', bottleCost: '', baseRetailPrice: '', imagePath: '' }
+  editingBottle.value = { name: '', capacityMl: '', bottleCost: '', baseRetailPrice: '', stock: 0, imagePath: '' }
   showForm.value = true
 }
 
@@ -122,10 +125,10 @@ const handleFormSaved = (msg) => {
 }
 
 const handleDelete = async (id, name) => {
-  if (confirm(`Are you sure you want to permanently delete "${name}"?`)) {
+  if (confirm(t('glassware.deleteConfirm', { name }))) {
     const res = await window.api.deleteBottle?.(id)
     if (res?.success) {
-      triggerToast('Glassware blueprint removed.')
+      triggerToast(t('glassware.deleteSuccess'))
       reloadData()
     }
   }
@@ -143,11 +146,11 @@ onActivated(() => { reloadData() })
   <div class="catalog-container">
     <header class="catalog-header">
       <div>
-        <h1 class="header-title">🍾 Glassware Blueprints</h1>
-        <p class="header-subtitle">Configure physical bottle shapes, mixing standards, and structural glassware costs</p>
+        <h1 class="header-title">{{ t('glassware.pageTitle') }}</h1>
+        <p class="header-subtitle">{{ t('glassware.pageSubtitle') }}</p>
       </div>
       <button type="button" class="btn btn-action-add" @click="handleOpenCreate">
-        + Add New Glass
+        {{ t('glassware.addNew') }}
       </button>
     </header>
 
@@ -165,49 +168,50 @@ onActivated(() => { reloadData() })
             v-model="searchQuery" 
             type="text" 
             class="form-control-search" 
-            placeholder="Search by glassware description name..." 
+            :placeholder="t('glassware.searchPlaceholder')" 
           />
         </div>
         <div class="filters-group">
           <div class="filter-box">
-            <label for="filter-capacity">Capacity Segment:</label>
+            <label for="filter-capacity">{{ t('glassware.capacityLabel') }}</label>
             <select id="filter-capacity" v-model="capacityFilter" class="form-select-filter">
-              <option value="all">All Sizes</option>
-              <option value="small">Small (≤ 30 ml)</option>
-              <option value="medium">Medium (31ml - 60ml)</option>
-              <option value="large">Large (> 60ml)</option>
+              <option value="all">{{ t('glassware.allSizes') }}</option>
+              <option value="small">{{ t('glassware.small') }}</option>
+              <option value="medium">{{ t('glassware.medium') }}</option>
+              <option value="large">{{ t('glassware.large') }}</option>
             </select>
           </div>
           <div class="filter-box">
-            <label for="filter-price">Retail Tier:</label>
+            <label for="filter-price">{{ t('glassware.priceLabel') }}</label>
             <select id="filter-price" v-model="priceFilter" class="form-select-filter">
-              <option value="all">All Prices</option>
-              <option value="budget">Budget (≤ 500 DA)</option>
-              <option value="mid">Mid-Tier (501 - 1500 DA)</option>
-              <option value="premium">Premium (> 1500 DA)</option>
+              <option value="all">{{ t('glassware.allPrices') }}</option>
+              <option value="budget">{{ t('glassware.budget') }}</option>
+              <option value="mid">{{ t('glassware.mid') }}</option>
+              <option value="premium">{{ t('glassware.premium') }}</option>
             </select>
           </div>
         </div>
       </div>
 
       <section class="table-card">
-        <h3 class="card-title">Active Blueprint Sizes Registry</h3>
+        <h3 class="card-title">{{ t('glassware.tableTitle') }}</h3>
         <div class="table-scroll-wrapper">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Glassware Description Name</th>
-                <th>Capacity</th>
-                <th>Standard Blend</th>
-                <th>Unit Expense</th>
-                <th>Base Retail</th>
-                <th class="text-right">Actions</th>
+                <th>{{ t('glassware.name') }}</th>
+                <th>{{ t('glassware.capacity') }}</th>
+                <th>{{ t('glassware.blend') }}</th>
+                <th>{{ t('glassware.expense') }}</th>
+                <th>{{ t('glassware.retail') }}</th>
+                <th>{{ t('glassware.stock') }}</th>
+                <th class="text-right">{{ t('glassware.actions') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="paginatedBottles.length === 0">
                 <td colspan="6" class="empty-table-state">
-                  {{ bottlesList.length === 0 ? 'No glass bottle specifications found.' : 'No items match your search criteria.' }}
+                  {{ bottlesList.length === 0 ? t('glassware.empty') : t('glassware.noMatch') }}
                 </td>
               </tr>
               <tr v-for="b in paginatedBottles" :key="b.id" class="table-row">
@@ -218,12 +222,13 @@ onActivated(() => { reloadData() })
                   <span>🍾 {{ b.name }}</span>
                 </td>
                 <td class="font-mono">{{ b.capacityMl }} ml</td>
-                <td class="text-muted">30% ratio</td>
+                <td class="text-muted">{{ t('glassware.formRatioValue') }}</td>
                 <td>{{ b.bottleCost }} DA</td>
                 <td class="font-mono font-bold text-accent">{{ b.baseRetailPrice }} DA</td>
+                <td class="font-mono" :class="b.stock <= 0 ? 'text-danger' : 'text-success'">{{ b.stock ?? 0 }}</td>
                 <td class="text-right actions-column">
-                  <button type="button" class="action-btn edit" @click="handleOpenEdit(b)">Edit</button>
-                  <button type="button" class="action-btn delete" @click="handleDelete(b.id, b.name)">Delete</button>
+                  <button type="button" class="action-btn edit" @click="handleOpenEdit(b)">{{ t('common.edit') }}</button>
+                  <button type="button" class="action-btn delete" @click="handleDelete(b.id, b.name)">{{ t('common.delete') }}</button>
                 </td>
               </tr>
             </tbody>
@@ -232,9 +237,9 @@ onActivated(() => { reloadData() })
 
         <div class="pagination-footer">
           <span class="pagination-info">
-            Showing <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> to 
-            <b>{{ Math.min(currentPage * itemsPerPage, filteredBottles.length) }}</b> of 
-            <b>{{ filteredBottles.length }}</b> variants
+            {{ t('dashboard.showing') }} <b>{{ (currentPage - 1) * itemsPerPage + 1 }}</b> {{ t('dashboard.to') }} 
+            <b>{{ Math.min(currentPage * itemsPerPage, filteredBottles.length) }}</b> {{ t('dashboard.of') }} 
+            <b>{{ filteredBottles.length }}</b> {{ t('dashboard.products').toLowerCase() }}
           </span>
           
           <div class="pagination-buttons">
@@ -243,7 +248,7 @@ onActivated(() => { reloadData() })
               :disabled="currentPage === 1" 
               @click="changePage(currentPage - 1)"
             >
-              ◀ Previous
+              {{ t('dashboard.previous') }}
             </button>
             
             <span class="page-indicator">Page {{ currentPage }} of {{ totalPages }}</span>
@@ -253,7 +258,7 @@ onActivated(() => { reloadData() })
               :disabled="currentPage === totalPages" 
               @click="changePage(currentPage + 1)"
             >
-              Next ▶
+              {{ t('dashboard.next') }}
             </button>
           </div>
         </div>

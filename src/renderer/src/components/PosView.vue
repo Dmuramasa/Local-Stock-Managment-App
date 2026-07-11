@@ -1,5 +1,8 @@
 <script setup>
 import { ref, onMounted, onActivated , computed, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 // Data loaded from your database
 const products = ref([])
@@ -179,7 +182,7 @@ const addItemToBasket = () => {
   const limit = prod.stockMl ?? 0
 
   if (totalVolumeRequirement > limit) {
-    alert(`Insufficient Stock! Remaining reservoir capacity is ${limit.toFixed(0)}ml.`)
+    alert(t('pos.insufficientStock', { value: limit.toFixed(0) }))
     return
   }
 
@@ -204,7 +207,7 @@ const addItemToBasket = () => {
     })
   }
 
-  triggerToast(`Added ${prod.name} ${isFreeSale.value ? '(Free Reward)' : ''} successfully.`)
+  triggerToast(t('pos.addSuccess', { name: `${prod.name}${isFreeSale.value ? ' (Free Reward)' : ''}` }))
   selectedProductId.value = null
   selectedBottleId.value = null
   quantity.value = 1
@@ -228,12 +231,12 @@ const checkout = async () => {
   const response = await window.api.logSale(cleanPayload)
 
   if (response && response.success) {
-    triggerToast('Sale finalized successfully!')
+    triggerToast(t('pos.saleSuccess'))
     cart.value = []
     const prodRes = await window.api.getProducts()
     if (prodRes?.success) products.value = prodRes.data
   } else {
-    alert('Error saving sale: ' + (response?.error || 'Could not connect to backend'))
+    alert(t('pos.saleError', { message: response?.error || 'Could not connect to backend' }))
   }
 }
 
@@ -247,13 +250,13 @@ const triggerToast = (msg) => {
   <div class="pos-container">
     <header class="pos-header">
       <div>
-        <h1 class="header-title">Cashier Desk Terminal</h1>
-        <p class="header-subtitle">Interactive sales desk environment</p>
+        <h1 class="header-title">{{ t('pos.title') }}</h1>
+        <p class="header-subtitle">{{ t('pos.subtitle') }}</p>
       </div>
       <div class="shortcut-legend-bar">
-        <span class="legend-pill"><kbd>Alt + O</kbd> Focus Oils</span>
-        <span class="legend-pill"><kbd>Alt + G</kbd> Focus Glassware</span>
-        <span class="legend-pill"><kbd>Ctrl + Enter</kbd> Finalize Sale</span>
+        <span class="legend-pill"><kbd>Alt + O</kbd> {{ t('pos.focusOils') }}</span>
+        <span class="legend-pill"><kbd>Alt + G</kbd> {{ t('pos.focusGlass') }}</span>
+        <span class="legend-pill"><kbd>Ctrl + Enter</kbd> {{ t('pos.finalizeSale') }}</span>
       </div>
     </header>
 
@@ -269,21 +272,21 @@ const triggerToast = (msg) => {
         <div class="form-card matrix-group-wrapper flex-fill-card">
           <div class="matrix-subheader-extended">
             <div class="subheader-heading-group">
-              <h3 class="card-title">1. Select Concentrate Base</h3>
+              <h3 class="card-title">{{ t('pos.selectOil') }}</h3>
               <span v-if="activeSelectedOilName" class="context-pill oil-pill">✓ {{ activeSelectedOilName }}</span>
             </div>
             
             <div class="filter-pills-row wrap-pills">
-              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'all' ? 'tab-active' : '']" @click="activeOilStatus = 'all'">All</button>
-              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'healthy' ? 'tab-active' : '']" @click="activeOilStatus = 'healthy'">Healthy</button>
-              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'low' ? 'tab-active' : '']" @click="activeOilStatus = 'low'">Low Stock</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'all' ? 'tab-active' : '']" @click="activeOilStatus = 'all'">{{ t('pos.all') }}</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'healthy' ? 'tab-active' : '']" @click="activeOilStatus = 'healthy'">{{ t('pos.healthy') }}</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStatus === 'low' ? 'tab-active' : '']" @click="activeOilStatus = 'low'">{{ t('pos.lowStock') }}</button>
               <div class="pill-divider"></div>
-              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std1' ? 'tab-active' : '']" @click="activeOilStandard = 'std1'">Standard 1</button>
-              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std2' ? 'tab-active' : '']" @click="activeOilStandard = 'std2'">Standard 2</button>
-              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std3' ? 'tab-active' : '']" @click="activeOilStandard = 'std3'">Standard 3</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std1' ? 'tab-active' : '']" @click="activeOilStandard = 'std1'">{{ t('pos.std1') }}</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std2' ? 'tab-active' : '']" @click="activeOilStandard = 'std2'">{{ t('pos.std2') }}</button>
+              <button type="button" :class="['filter-tab-btn', activeOilStandard === 'std3' ? 'tab-active' : '']" @click="activeOilStandard = 'std3'">{{ t('pos.std3') }}</button>
             </div>
 
-            <input type="text" ref="oilSearchInput" v-model="oilSearchQuery" class="form-control matrix-search-bar" placeholder="🔍 Search Oils..." />
+            <input type="text" ref="oilSearchInput" v-model="oilSearchQuery" class="form-control matrix-search-bar" :placeholder="t('pos.searchOils')" />
           </div>
           
           <div class="component-squares-grid scrollable-sub-viewport">
@@ -302,7 +305,7 @@ const triggerToast = (msg) => {
                   <p class="square-title">{{ p.name }}</p>
                   <div class="square-split-meta">
                     <span class="square-meta" :class="{ 'low-stock-alert': (p.stockMl || 0) < 30 }">
-                      {{ p.stockMl ? p.stockMl.toFixed(0) : '0' }} ml left
+                      {{ t('pos.oilLeft', { value: p.stockMl ? p.stockMl.toFixed(0) : '0' }) }}
                     </span>
                     <span class="square-grade-badge">
                       {{ p.grade ? p.grade.replace('standard-', 'ST-') : `Cat ${p.standardCategory || 1}` }}
@@ -317,25 +320,25 @@ const triggerToast = (msg) => {
         <div class="form-card matrix-group-wrapper flex-fill-card">
           <div class="matrix-subheader-extended">
             <div class="subheader-heading-group">
-              <h3 class="card-title">2. Select Glassware Vessel</h3>
+              <h3 class="card-title">{{ t('pos.selectGlass') }}</h3>
               <span v-if="activeSelectedBottleName" class="context-pill bottle-pill">✓ {{ activeSelectedBottleName }}</span>
             </div>
 
             <div class="dual-filter-wrapper">
               <div class="filter-pills-row">
-                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'all' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'all'">All Sizes</button>
-                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'small' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'small'">S (≤30ml)</button>
-                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'medium' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'medium'">M (31-100ml)</button>
-                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'large' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'large'">L (&gt;100ml)</button>
+                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'all' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'all'">{{ t('pos.allSizes') }}</button>
+                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'small' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'small'">{{ t('pos.small') }}</button>
+                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'medium' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'medium'">{{ t('pos.medium') }}</button>
+                <button type="button" :class="['filter-tab-btn', activeBottleSizeFilter === 'large' ? 'tab-active' : '']" @click="activeBottleSizeFilter = 'large'">{{ t('pos.large') }}</button>
               </div>
               <div class="filter-pills-row">
-                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'all' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'all'">All Prices</button>
-                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'budget' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'budget'">Budget (≤100 DA)</button>
-                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'premium' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'premium'">Premium (&gt;100 DA)</button>
+                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'all' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'all'">{{ t('pos.allPrices') }}</button>
+                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'budget' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'budget'">{{ t('pos.budget') }}</button>
+                <button type="button" :class="['filter-tab-btn', activeBottlePriceFilter === 'premium' ? 'tab-active' : '']" @click="activeBottlePriceFilter = 'premium'">{{ t('pos.premium') }}</button>
               </div>
             </div>
 
-            <input type="text" ref="bottleSearchInput" v-model="bottleSearchQuery" class="form-control matrix-search-bar" placeholder="🔍 Search Glass..." />
+            <input type="text" ref="bottleSearchInput" v-model="bottleSearchQuery" class="form-control matrix-search-bar" :placeholder="t('pos.searchGlass')" />
           </div>
 
           <div class="component-squares-grid scrollable-sub-viewport">
@@ -367,7 +370,7 @@ const triggerToast = (msg) => {
 
         <div class="form-card distribution-action-strip">
           <div class="quantity-inline-input">
-            <label for="quantity">Batch Multiplier:</label>
+            <label for="quantity">{{ t('pos.batchMultiplier') }}</label>
             <div class="quantity-input-group">
               <button type="button" @click="adjustQuickQuantity(-1)" class="math-adjust-btn" :disabled="quantity <= 1">">−</button>
               <input id="quantity" type="number" v-model.number="quantity" min="1" class="form-control action-count-field" />
@@ -376,36 +379,36 @@ const triggerToast = (msg) => {
 
             <div class="fidelity-toggle-box">
               <input type="checkbox" id="fidelity-free" v-model="isFreeSale" class="fidelity-checkbox" />
-              <label for="fidelity-free" class="fidelity-label">🎁 Fidelity Free Item</label>
+              <label for="fidelity-free" class="fidelity-label">{{ t('pos.fidelityFree') }}</label>
             </div>
           </div>
           <button @click="addItemToBasket" class="btn btn-primary stage-form-btn" :disabled="!selectedProductId || !selectedBottleId">
-            Stage Mixture Configuration
+            {{ t('pos.stageConfig') }}
           </button>
         </div>
       </section>
 
       <section class="table-card fluid-basket-layout viewport-scroll-lock">
         <div class="basket-headline-wrapper">
-          <h3 class="card-title">Staged Session Registry</h3>
-          <span class="multiplier-badge" v-if="cart.length">{{ cart.length }} lines active</span>
+          <h3 class="card-title">{{ t('pos.basketTitle') }}</h3>
+          <span class="multiplier-badge" v-if="cart.length">{{ t('pos.linesActive', { count: cart.length }) }}</span>
         </div>
         
         <div class="table-scroll-wrapper basket-table-growth scrollable-sub-viewport">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Formula Composition</th>
-                <th>Cap.</th>
-                <th class="text-right">Unit Price</th>
-                <th class="text-right">Qty</th>
-                <th class="text-right">Total (DA)</th>
-                <th class="text-center">Void</th>
+                <th>{{ t('pos.formula') }}</th>
+                <th>{{ t('pos.cap') }}</th>
+                <th class="text-right">{{ t('pos.unitPrice') }}</th>
+                <th class="text-right">{{ t('pos.qty') }}</th>
+                <th class="text-right">{{ t('pos.total') }}</th>
+                <th class="text-center">{{ t('pos.void') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="cart.length === 0">
-                <td colspan="6" class="empty-table-state">No formula mixtures staged.</td>
+                <td colspan="6" class="empty-table-state">{{ t('pos.emptyBasket') }}</td>
               </tr>
               <tr v-for="(item, index) in cart" :key="index" class="table-row-interactive">
                 <td class="font-bold text-highlight">
@@ -429,13 +432,13 @@ const triggerToast = (msg) => {
         </div>
 
         <div class="summary-valuation-banner" :class="{ 'has-items': cart.length > 0 }">
-          <span class="valuation-title">AGGREGATE VALUE</span>
+          <span class="valuation-title">{{ t('pos.aggregate') }}</span>
           <span class="valuation-price">{{ cartTotalValuation.toLocaleString() }} DA</span>
         </div>
 
         <div class="checkout-action-footer">
           <button @click="checkout" class="btn btn-primary commit-checkout-btn" :disabled="cart.length === 0">
-            Commit Complete Registry Sale (DA)
+            {{ t('pos.checkout') }}
           </button>
         </div>
       </section>

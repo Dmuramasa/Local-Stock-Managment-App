@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, onActivated , onBeforeUnmount } from 'vue'
+import { ref, computed, onActivated , onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Line } from 'vue-chartjs'
 import {
   Chart as ChartJS,
@@ -12,6 +13,8 @@ import {
   Legend,
   Filler
 } from 'chart.js'
+
+const { t } = useI18n()
 
 ChartJS.register(
   CategoryScale,
@@ -47,9 +50,9 @@ const internalSelectedProduct = computed({
 
 // Compute currently active selection text to display in the button trigger field
 const selectedProductLabel = computed(() => {
-  if (internalSelectedProduct.value === 'all') return 'All Combined Sales'
+  if (internalSelectedProduct.value === 'all') return t('dashboard.allCombinedSales')
   const found = props.products.find(p => String(p.id) === String(internalSelectedProduct.value))
-  return found ? `Only ${found.name}` : 'All Combined Sales'
+  return found ? t('dashboard.onlyProduct', { name: found.name }) : t('dashboard.allCombinedSales')
 })
 
 // Filter dropdown products locally based on user search string
@@ -140,7 +143,7 @@ const chartData = computed(() => {
     labels: displayLabels,
     datasets: [
       {
-        label: 'Revenue (DA)',
+        label: t('dashboard.revenueChartLabel'),
         data: dataPoints,
         borderColor: '#34d399',
         backgroundColor: 'rgba(52, 211, 153, 0.08)',
@@ -186,7 +189,7 @@ const chartOptions = {
   <div class="chart-card">
     <div class="chart-header">
       <div class="title-and-tabs">
-        <h4 class="chart-title">Revenue Timeline Track</h4>
+        <h4 class="chart-title">{{ t('dashboard.timelineTitle') }}</h4>
         
         <div class="granularity-toggle">
           <button 
@@ -194,21 +197,21 @@ const chartOptions = {
             :class="{ active: timeGranularity === 'day' }" 
             @click="timeGranularity = 'day'"
           >
-            Today (Hours)
+            {{ t('dashboard.dayGranularity') }}
           </button>
           <button 
             type="button" 
             :class="{ active: timeGranularity === 'month' }" 
             @click="timeGranularity = 'month'"
           >
-            Month (Days)
+            {{ t('dashboard.monthGranularity') }}
           </button>
           <button 
             type="button" 
             :class="{ active: timeGranularity === 'year' }" 
             @click="timeGranularity = 'year'"
           >
-            Year (Months)
+            {{ t('dashboard.yearGranularity') }}
           </button>
         </div>
       </div>
@@ -229,7 +232,7 @@ const chartOptions = {
               type="text" 
               v-model="dropdownSearchQuery" 
               class="dropdown-search-field" 
-              placeholder="🔍 Filter product lines..." 
+              :placeholder="t('dashboard.filterProductsPlaceholder')" 
               @click.stop
             />
           </div>
@@ -240,7 +243,7 @@ const chartOptions = {
               :class="{ 'option-active': internalSelectedProduct === 'all' }"
               @click="selectProductOption('all')"
             >
-              All Combined Sales
+              {{ t('dashboard.allCombinedSales') }}
             </div>
             
             <div 
@@ -250,11 +253,11 @@ const chartOptions = {
               :class="{ 'option-active': String(internalSelectedProduct) === String(p.id) }"
               @click="selectProductOption(p.id)"
             >
-              Only {{ p.name }}
+              {{ t('dashboard.onlyProduct', { name: p.name }) }}
             </div>
 
             <div v-if="filteredDropdownProducts.length === 0 && dropdownSearchQuery" class="dropdown-empty-state">
-              No matching products found
+              {{ t('dashboard.noMatchingProducts') }}
             </div>
           </div>
         </div>
@@ -263,7 +266,7 @@ const chartOptions = {
     
     <div class="chart-wrapper">
       <p v-if="sales.length === 0" class="empty-notice">
-        No transaction records available inside the selected filter timeline scope.
+        {{ t('dashboard.noTimelineRecords') }}
       </p>
       <Line v-else :data="chartData" :options="chartOptions" />
     </div>

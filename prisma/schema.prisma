@@ -30,6 +30,7 @@ model Bottle {
   oilPercentage   Float      @default(30.0) // Default concentration target (e.g., 30%)
   bottleCost      Float      // Raw purchasing price of just the empty physical glass (DA)
   baseRetailPrice Float      // Base selling price tier for this specific bottle container size
+  stock           Int        @default(0) // Current available physical bottle quantity in stock
   imagePath       String?    // Storage track for the UI card image thumbnail
   saleItems       SaleItem[] // FIXED: Pointing cleanly to the cart break-down list lines
 }

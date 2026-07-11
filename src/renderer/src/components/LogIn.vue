@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const emit = defineEmits(['login-success'])
 
 const usernameInput = ref('')
@@ -11,7 +13,7 @@ const showPassword = ref(false)
 
 const onLoginClick = async () => {
   if (!usernameInput.value || !passwordInput.value) {
-    errorMessage.value = 'Please enter both your username and password.'
+    errorMessage.value = t('login.missingCredentials')
     return
   }
 
@@ -27,10 +29,10 @@ const onLoginClick = async () => {
     if (response.success) {
       emit('login-success')
     } else {
-      errorMessage.value = response.message || 'Invalid credentials.'
+      errorMessage.value = response.message || t('login.invalidCredentials')
     }
   } catch (err) {
-    errorMessage.value = 'Authentication bridge timed out.'
+    errorMessage.value = t('login.timeout')
   } finally {
     isSubmitting.value = false
   }
@@ -46,8 +48,8 @@ const onLoginClick = async () => {
         <div class="inline-block px-3 py-2 rounded-lg bg-[#21211f] border border-[#2e2e2b] text-xl mb-2">
           📦
         </div>
-        <h1 class="text-lg font-bold text-white tracking-wide block">Store Tracker</h1>
-        <p class="text-slate-400 text-[11px] block mt-0.5">Stock management system</p>
+        <h1 class="text-lg font-bold text-white tracking-wide block">{{ t('login.title') }}</h1>
+        <p class="text-slate-400 text-[11px] block mt-0.5">{{ t('login.subtitle') }}</p>
       </div>
 
       <div class="bg-[#21211f] rounded-xl p-6 shadow-xl border border-[#2e2e2b] block">
@@ -59,13 +61,13 @@ const onLoginClick = async () => {
         <form @submit.prevent="onLoginClick" class="block space-y-4 text-left">
           
           <div class="block">
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Username</label>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">{{ t('login.username') }}</label>
             <div class="relative w-full block">
               <input 
                 v-model="usernameInput" 
                 type="text" 
                 required 
-                placeholder="Enter username (e.g. admin)"
+                :placeholder="t('login.usernamePlaceholder')"
                 :disabled="isSubmitting"
                 class="w-full px-3 py-2 bg-[#2a2a27] border border-[#383834] rounded-lg text-white text-xs placeholder:text-slate-600 focus:outline-none focus:border-[#4d4d47] transition-colors disabled:opacity-50 block"
               />
@@ -73,7 +75,7 @@ const onLoginClick = async () => {
           </div>
 
           <div class="block">
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Password</label>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">{{ t('login.password') }}</label>
             <div class="relative w-full block">
               <input 
                 v-model="passwordInput" 
@@ -89,7 +91,7 @@ const onLoginClick = async () => {
                 @click="showPassword = !showPassword"
                 class="absolute inset-y-0 right-0 flex items-center pr-3 text-[10px] uppercase font-bold tracking-wider text-slate-500 hover:text-slate-300 transition-colors"
               >
-                {{ showPassword ? 'Hide' : 'Show' }}
+                {{ showPassword ? t('login.hide') : t('login.show') }}
               </button>
             </div>
           </div>
@@ -100,14 +102,14 @@ const onLoginClick = async () => {
               :disabled="isSubmitting"
               class="w-full py-2.5 px-4 bg-[#fcfcf9] hover:bg-[#eaeae5] text-[#1a1a19] font-semibold rounded-lg text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
             >
-              <span>{{ isSubmitting ? '⏳ Unlocking...' : 'Unlock application' }}</span>
+              <span>{{ isSubmitting ? t('login.submitting') : t('login.submit') }}</span>
             </button>
           </div>
         </form>
       </div>
 
       <p class="text-center text-[10px] text-slate-500 mt-4 tracking-wide block">
-        Secured local session • no data leaves this device
+        {{ t('login.footer') }}
       </p>
     </div>
 

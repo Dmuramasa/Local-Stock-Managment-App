@@ -12,14 +12,14 @@ export function registerBottleHandlers() {
         data: {
           name: bottleData.name,
           capacityMl: parseInt(bottleData.capacityMl),
-          oilPercentage: parseFloat(bottleData.oilPercentage) || 30.0, // Default 30% concentration
+          oilPercentage: parseFloat(bottleData.oilPercentage) || 35.0, // Default 35% concentration
           bottleCost: parseFloat(bottleData.bottleCost),
           baseRetailPrice: parseFloat(bottleData.baseRetailPrice),
           stock: parseInt(bottleData.stock) || 0,
           imagePath: bottleData.imagePath || null,
         },
       });
-      return { success: true, data: newBottle };
+      return { success: true, data: JSON.parse(JSON.stringify(newBottle)) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -42,7 +42,7 @@ export function registerBottleHandlers() {
         orderBy: { capacityMl: 'asc' },
       });
 
-      return { success: true, data: bottles };
+      return { success: true, data: JSON.parse(JSON.stringify(bottles)) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -59,7 +59,7 @@ export function registerBottleHandlers() {
       if (!bottle) {
         return { success: false, error: 'Glass configuration not found.' };
       }
-      return { success: true, data: bottle };
+      return { success: true, data: JSON.parse(JSON.stringify(bottle)) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -81,7 +81,7 @@ export function registerBottleHandlers() {
           imagePath: updateData.imagePath !== undefined ? updateData.imagePath : undefined,
         },
       });
-      return { success: true, data: updatedBottle };
+      return { success: true, data: JSON.parse(JSON.stringify(updatedBottle)) };
     } catch (error) {
       return { success: false, error: error.message };
     }

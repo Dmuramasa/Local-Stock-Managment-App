@@ -16,7 +16,14 @@ const storeAPI = {
   updateProduct: (id, updateData) => ipcRenderer.invoke('products:update', { id, updateData }),
   deleteProduct: (id) => ipcRenderer.invoke('products:delete', id),
 
-  // 🍾 GLASSWARE BOTTLE METHODS (Added these so your system can fetch bottle sizes!)
+  // 📂 PRODUCT CATEGORIES METHODS
+  createCategory: (categoryData) => ipcRenderer.invoke('categories:create', categoryData),
+  getCategories: () => ipcRenderer.invoke('categories:get-all'),
+  getOneCategory: (id) => ipcRenderer.invoke('categories:get-one', id),
+  updateCategory: (id, updateData) => ipcRenderer.invoke('categories:update', { id, updateData }),
+  deleteCategory: (id) => ipcRenderer.invoke('categories:delete', id),
+
+  // 🍾 GLASSWARE BOTTLE METHODS
   createBottle: (bottleData) => ipcRenderer.invoke('bottles:create', bottleData),
   getBottles: () => ipcRenderer.invoke('bottles:get-all'), 
   getAllBottles: () => ipcRenderer.invoke('bottles:get-all'),
@@ -29,12 +36,16 @@ const storeAPI = {
   getTopProducts: (limit) => ipcRenderer.invoke('sales:get-top-products', limit),
   getDashboardSummary: () => ipcRenderer.invoke('sales:get-dashboard-summary'),
 
+  // 🔔 LOW-STOCK AUTOMATED NOTIFICATIONS
+  getNotifications: (includeRead = false) => ipcRenderer.invoke('notifications:get', includeRead),
+  readNotification: (id) => ipcRenderer.invoke('notifications:read', id),
+  readAllNotifications: () => ipcRenderer.invoke('notifications:read-all'),
+  deleteNotification: (id) => ipcRenderer.invoke('notifications:delete', id),
+
   // 🛠️ UNIVERSAL DIRECT RUN PASSTHROUGH
-  // This allows window.api.invoke('channel', data) to work directly inside simple views!
   invoke: (channel, data) => ipcRenderer.invoke(channel, data),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
-    readImageBase64: (filePath) => ipcRenderer.invoke('read-image-base64', filePath),
-
+  readImageBase64: (filePath) => ipcRenderer.invoke('read-image-base64', filePath),
 }
 
 // Safely expose these APIs to the frontend renderer process

@@ -54,7 +54,7 @@ export function registerAuthHandlers() {
 
       return {
         success: true,
-        user: { id: user.id, username: user.username }
+        user: JSON.parse(JSON.stringify({ id: user.id, username: user.username }))
       }
     } catch (error) {
       console.error('Database login match exception:', error)

@@ -7,21 +7,33 @@ export function registerProductHandlers() {
   // 1. Route to add a new raw perfume oil concentrate
   ipcMain.removeHandler && ipcMain.removeHandler('products:create')
   ipcMain.handle('products:create', async (event, productData) => {
-    try {
-      const newProduct = await prisma.product.create({
-        data: {
-          barcode: productData.barcode,
-          name: productData.name,
-          costPerMl: parseFloat(productData.costPerMl),
-          priceMultiplier: parseInt(productData.priceMultiplier) || 1, // X1, X2, X3
-          stockMl: parseFloat(productData.stockMl) || 0.0,
-        },
-      });
-      return { success: true, data: newProduct };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  });
+  try {
+    // 1. Destructure the array of category IDs out of the payload
+    const { categoryIds, ...restOfData } = productData;
+
+    const newProduct = await prisma.product.create({
+      data: {
+        barcode: restOfData.barcode,
+        name: restOfData.name,
+        costPerMl: parseFloat(restOfData.costPerMl),
+        priceMultiplier: parseInt(restOfData.priceMultiplier) || 1, // X1, X2, X3
+        stockMl: parseFloat(restOfData.stockMl) || 0.0,
+        
+        // 🔗 2. Establish links to multiple categories in the join table
+        categories: {
+          connect: (categoryIds || []).map(id => ({ id: parseInt(id) }))
+        }
+      },
+      // 🔗 3. Include 'categories' (plural!) in the returned payload
+      include: { categories: true }, 
+    });
+
+    // 4. Safely serialize and return to the renderer process
+    return { success: true, data: JSON.parse(JSON.stringify(newProduct)) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
 
   // 2. Route to get products with optional search and multiplier filtering
   ipcMain.removeHandler && ipcMain.removeHandler('products:get-all')
@@ -44,10 +56,11 @@ export function registerProductHandlers() {
 
       const products = await prisma.product.findMany({
         where: whereClause,
+        include: { categories: true }, // Include category data
         orderBy: { name: 'asc' },
       });
 
-      return { success: true, data: products };
+      return { success: true, data: JSON.parse(JSON.stringify(products)) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -65,12 +78,13 @@ export function registerProductHandlers() {
             barcode ? { barcode: barcode } : undefined,
           ].filter(Boolean),
         },
+        include: { category: true }, // Include category data
       });
 
       if (!product) {
         return { success: false, error: 'Perfume concentrate not found.' };
       }
-      return { success: true, data: product };
+      return { success: true, data: JSON.parse(JSON.stringify(product)) };
     } catch (error) {
       return { success: false, error: error.message };
     }
@@ -88,9 +102,11 @@ export function registerProductHandlers() {
           costPerMl: updateData.costPerMl ? parseFloat(updateData.costPerMl) : undefined,
           priceMultiplier: updateData.priceMultiplier ? parseInt(updateData.priceMultiplier) : undefined,
           stockMl: updateData.stockMl ? parseFloat(updateData.stockMl) : undefined,
+          categoryId: updateData.categoryId ? parseInt(updateData.categoryId) : null,
         },
+        include: { category: true }, // Include category data
       });
-      return { success: true, data: updatedProduct };
+      return { success: true, data: JSON.parse(JSON.stringify(updatedProduct)) };
     } catch (error) {
       return { success: false, error: error.message };
     }

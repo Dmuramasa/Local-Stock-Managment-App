@@ -9,6 +9,16 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// 0. Product Categories (Summer, Men, Women, etc.)
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique // e.g., "Summer", "Men", "Women", "Sport"
+  color     String    @default("#3b82f6") // Hex color for UI
+  products  Product[] // 🔗 Relationship to multiple products (Many-to-Many)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
 // 1. Raw Perfume Concentrate Oil Stock
 model Product {
   id              Int        @id @default(autoincrement())
@@ -17,7 +27,11 @@ model Product {
   costPerMl       Float      // Cost price of the pure oil concentration per ML (DA)
   priceMultiplier Int        @default(1) // Your "X" factor (e.g., 1 = Normal, 2 = Premium, 3 = Luxury)
   stockMl         Float      // Current volume of pure oil left in the laboratory barrel
-  saleItems       SaleItem[] // FIXED: Pointing cleanly to the cart break-down list lines
+  
+  // 🔗 UPDATED: Changed from a single Category? relation to a list of Categories
+  categories      Category[] 
+  notifications  Notification[]
+  saleItems       SaleItem[] // Pointing cleanly to the cart break-down list lines
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 }
@@ -32,16 +46,17 @@ model Bottle {
   baseRetailPrice Float      // Base selling price tier for this specific bottle container size
   stock           Int        @default(0) // Current available physical bottle quantity in stock
   imagePath       String?    // Storage track for the UI card image thumbnail
-  saleItems       SaleItem[] // FIXED: Pointing cleanly to the cart break-down list lines
+  saleItems       SaleItem[] // Pointing cleanly to the cart break-down list lines
+  notifications  Notification[]
 }
 
 // 3. Global Transaction Ledger (Invoices)
 model Sale {
-  id             Int        @id @default(autoincrement())
-  totalRevenue   Float      // Overall amount customer paid for the full cart (DA)
-  totalCost      Float      // Overall combined fluid/glass cost for the shop (DA)
-  createdAt      DateTime   @default(now())
-  items          SaleItem[] // Relational link to items inside this checkout invoice
+  id              Int        @id @default(autoincrement())
+  totalRevenue    Float      // Overall amount customer paid for the full cart (DA)
+  totalCost       Float      // Overall combined fluid/glass cost for the shop (DA)
+  createdAt       DateTime   @default(now())
+  items           SaleItem[] // Relational link to items inside this checkout invoice
 }
 
 // 4. Breakdown of each individual mixed bottle inside a cart
@@ -49,7 +64,7 @@ model SaleItem {
   id           Int      @id @default(autoincrement())
   saleId       Int
   productId    Int      // The perfume oil used
-  bottleId     Int      // The glass bottle size used
+  bottleId     Int?      // The glass bottle size used
   quantitySold Int      @default(1)
   
   // Snapshots for this specific item in the cart
@@ -58,7 +73,7 @@ model SaleItem {
 
   sale         Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   product      Product  @relation(fields: [productId], references: [id])
-  bottle       Bottle   @relation(fields: [bottleId], references: [id])
+  bottle       Bottle?   @relation(fields: [bottleId], references: [id])
 }
 
 // 5. Secure Master Admin Access Lock
@@ -68,3 +83,18 @@ model User {
   password  String   
   createdAt DateTime @default(now())
 }
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String   // "LOW_STOCK_PRODUCT" or "LOW_STOCK_BOTTLE"
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Optional relations to easily trace what triggered it
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  bottleId  Int?
+  bottle    Bottle?  @relation(fields: [bottleId], references: [id], onDelete: Cascade)
+}
+

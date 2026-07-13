@@ -78,7 +78,7 @@ export function setupDashboardIPCs() {
       return {
         success: true,
         data: {
-          sales: formattedSales
+          sales: JSON.parse(JSON.stringify(formattedSales))
         }
       }
     } catch (error) {
@@ -103,7 +103,7 @@ export function setupDashboardIPCs() {
       })
       return {
         success: true,
-        data: products
+        data: JSON.parse(JSON.stringify(products))
       }
     } catch (error) {
       console.error('[IPC ERROR] get-products failed:', error)

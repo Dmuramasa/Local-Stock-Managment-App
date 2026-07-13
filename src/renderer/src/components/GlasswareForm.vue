@@ -53,7 +53,7 @@ const handleSubmit = async () => {
     baseRetailPrice: Number(currentBottle.value.baseRetailPrice),
     stock: Number(currentBottle.value.stock || 0),
     imagePath: currentBottle.value.imagePath,
-    oilPercentage: 30
+    oilPercentage: 35
   }
 
   let res

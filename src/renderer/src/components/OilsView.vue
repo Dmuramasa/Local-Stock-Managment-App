@@ -103,13 +103,12 @@ onUnmounted(() => {
   document.removeEventListener('click', handleOutsideClick)
 })
 
-// 1. Updated Master Filtering Pipeline Array (with Category dropdown + Search)
+// 1. Updated Master Filtering Pipeline Array 
 const filteredProducts = computed(() => {
   return productsList.value.filter(p => {
-    // Check if search query matches name, barcode, OR any of the assigned categories
+    // Check if search query matches name OR any of the assigned categories
     const matchesSearch = 
       p.name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      (p.barcode && p.barcode.toLowerCase().includes(searchQuery.value.toLowerCase())) ||
       (p.categories && p.categories.some(cat => cat.name.toLowerCase().includes(searchQuery.value.toLowerCase())))
       
     // Tier check matches
@@ -158,7 +157,6 @@ const openDetails = (product, event) => {
 const handleOpenCreate = () => {
   isEditMode.value = false
   selectedProduct.value = { 
-    barcode: '', 
     name: '', 
     costPerMl: '', 
     priceMultiplier: 1, 
@@ -315,7 +313,6 @@ onActivated(() => { reloadData() })
                 <td>
                   <span class="multiplier-badge">×{{ p.priceMultiplier }}</span>
                 </td>
-                <td></td>
                 <td class="font-mono font-bold" :class="(p.stockMl || 0) < 30 ? 'text-danger' : 'text-success'">
                   {{ p.stockMl ? p.stockMl.toFixed(1) : '0.0' }} ml
                 </td>
@@ -365,43 +362,38 @@ onActivated(() => { reloadData() })
       <div v-if="showDetailsModal && detailsItem" class="details-modal-overlay" @click="showDetailsModal = false">
         <div class="details-modal-card" @click.stopPropagation>
           <header class="details-modal-header">
-            <h3 class="modal-card-title">💧 Formula Specifications</h3>
+            <h3 class="modal-card-title">{{ t('oils.FormulaSpecifications') }} </h3>
             <button type="button" class="close-modal-x" @click="showDetailsModal = false">✕</button>
           </header>
 
           <div class="details-modal-body">
             <div class="details-content-grid">
               <div class="details-field">
-                <span class="field-label">Barcode / ID</span>
-                <span class="field-value font-mono">{{ detailsItem.barcode || 'N/A' }}</span>
-              </div>
-              
-              <div class="details-field">
-                <span class="field-label">Formula Name</span>
+                <span class="field-label">{{ t('oils.formulaName') }}</span>
                 <span class="field-value highlight-text">{{ detailsItem.name }}</span>
               </div>
               
               <div class="details-field">
-                <span class="field-label">Current Stock Volume</span>
+                <span class="field-label">{{ t('oils.curentStockVolume') }}</span>
                 <span class="field-value font-mono" :class="(detailsItem.stockMl || 0) < 30 ? 'warn-red' : 'text-success'">
                   {{ detailsItem.stockMl ? detailsItem.stockMl.toFixed(1) : '0.0' }} ml
                 </span>
               </div>
 
               <div class="details-field">
-                <span class="field-label">Base Cost / ML</span>
+                <span class="field-label">{{ t('oils.baseCost') }}</span>
                 <span class="field-value highlight-text font-mono">{{ detailsItem.costPerMl || '0' }} DA</span>
               </div>
 
-              <div class="details-field span-full-width">
-                <span class="field-label">Tier Multiplier</span>
+              <div class="details-field">
+                <span class="field-label">{{ t('oils.tierMultiplier') }}</span>
                 <span class="field-value">
                   <span class="multiplier-badge">×{{ detailsItem.priceMultiplier }}</span>
                 </span>
               </div>
 
               <div class="details-field span-full-width">
-                <span class="field-label">Associated Categories</span>
+                <span class="field-label">{{ t('oils.categories') }}</span>
                 <div class="details-category-tags">
                   <span v-if="!detailsItem.categories || detailsItem.categories.length === 0" class="empty-cats-text">
                     No categories assigned to this formula

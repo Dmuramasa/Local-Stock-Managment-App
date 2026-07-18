@@ -22,7 +22,6 @@ model Category {
 // 1. Raw Perfume Concentrate Oil Stock
 model Product {
   id              Int        @id @default(autoincrement())
-  barcode         String     @unique
   name            String
   costPerMl       Float      // Cost price of the pure oil concentration per ML (DA)
   priceMultiplier Int        @default(1) // Your "X" factor (e.g., 1 = Normal, 2 = Premium, 3 = Luxury)

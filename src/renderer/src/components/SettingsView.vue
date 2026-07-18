@@ -1,0 +1,390 @@
+<script setup>
+import { ref, onActivated } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+
+// Initialize reactive variables from localStorage or apply safe defaults (10000ml = 10L)
+const alcoholPricePerLiter = ref(parseFloat(localStorage.getItem('setting_alcohol_price')) || 1200)
+const defaultOilPercentage = ref(parseFloat(localStorage.getItem('setting_oil_percentage')) || 20)
+const alcoholStockMl = ref(parseFloat(localStorage.getItem('setting_alcohol_stock')) || 10000)
+
+const alertInfo = ref('')
+
+// Safely load fresh parameters from local storage when view is active
+const loadSettings = () => {
+  const savedPrice = localStorage.getItem('setting_alcohol_price')
+  const savedRatio = localStorage.getItem('setting_oil_percentage')
+  const savedStock = localStorage.getItem('setting_alcohol_stock')
+  
+  if (savedPrice !== null) {
+    alcoholPricePerLiter.value = parseFloat(savedPrice)
+  }
+  if (savedRatio !== null) {
+    defaultOilPercentage.value = parseFloat(savedRatio)
+  }
+  if (savedStock !== null) {
+    alcoholStockMl.value = parseFloat(savedStock)
+  }
+}
+
+// Save parameters to local storage to make them persistent
+const saveSettings = () => {
+  const price = parseFloat(alcoholPricePerLiter.value) || 1200
+  const ratio = parseFloat(defaultOilPercentage.value) || 20
+  const stock = parseFloat(alcoholStockMl.value) || 0
+
+  localStorage.setItem('setting_alcohol_price', price.toString())
+  localStorage.setItem('setting_oil_percentage', ratio.toString())
+  localStorage.setItem('setting_alcohol_stock', stock.toString())
+  
+  // Sync local ref states
+  alcoholPricePerLiter.value = price
+  defaultOilPercentage.value = ratio
+  alcoholStockMl.value = stock
+
+  triggerToast(t('settings.toastSuccess', 'Configurations and stock updated successfully!'))
+}
+
+const triggerToast = (msg) => {
+  alertInfo.value = msg
+  setTimeout(() => { alertInfo.value = '' }, 3000)
+}
+
+onActivated(() => {
+  loadSettings()
+})
+</script>
+
+<template>
+  <div class="catalog-container">
+    <header class="catalog-header">
+      <div>
+        <h1 class="header-title">{{ t('settings.pageTitle', 'System Settings') }}</h1>
+        <p class="header-subtitle">{{ t('settings.pageSubtitle', 'Configure calculations, variables, and bulk liquids.') }}</p>
+      </div>
+      <button type="button" class="btn btn-action-save" @click="saveSettings">
+        💾 {{ t('settings.saveConfig', 'Save Configurations') }}
+      </button>
+    </header>
+
+    <transition name="fade">
+      <div v-if="alertInfo" class="toast-alert">
+        <span class="alert-icon">✓</span> {{ alertInfo }}
+      </div>
+    </transition>
+
+    <div class="catalog-workspace">
+      <div class="settings-grid">
+        
+        <!-- Formulation & Pricing Configuration Card -->
+        <div class="settings-card">
+          <h3 class="card-title">🔬 {{ t('settings.formulationParams', 'Formulation Parameters') }}</h3>
+          
+          <div class="form-group">
+            <label for="alcohol-price">{{ t('settings.alcoholPrice', 'Base Alcohol Cost (per Liter)') }}</label>
+            <div class="input-prefix-wrapper">
+              <input 
+                id="alcohol-price" 
+                v-model.number="alcoholPricePerLiter" 
+                type="number" 
+                step="0.01" 
+                class="form-control-input"
+              />
+              <span class="input-suffix">DA</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="oil-percentage">{{ t('settings.oilPercentage', 'Default Oil Concentration') }}</label>
+            <div class="input-prefix-wrapper">
+              <input 
+                id="oil-percentage" 
+                v-model.number="defaultOilPercentage" 
+                type="number" 
+                step="1" 
+                min="0" 
+                max="100" 
+                class="form-control-input"
+              />
+              <span class="input-suffix">%</span>
+            </div>
+          </div>
+
+          <!-- 🟢 NEW: Alcohol Stock Tracking Interface (in ml) -->
+          <div class="form-group stock-boundary">
+            <label for="alcohol-stock" class="highlight-label">🟢 {{ t('settings.alcoholStock', 'Alcohol Stock Inventory') }}</label>
+            <div class="input-prefix-wrapper">
+              <input 
+                id="alcohol-stock" 
+                v-model.number="alcoholStockMl" 
+                type="number" 
+                step="50" 
+                min="0"
+                class="form-control-input stock-input"
+              />
+              <span class="input-suffix">ml</span>
+            </div>
+            <p class="field-help">{{ t('settings.stockHelp', 'Your bulk alcohol reserve in milliliters. Sales will automatically subtract from this amount.') }}</p>
+          </div>
+        </div>
+
+        <!-- Dynamic Math Preview Sandbox Card -->
+        <div class="settings-card explanation-card">
+          <h3 class="card-title">📖 {{ t('settings.mathEngine', 'Active Math Engine Logic') }}</h3>
+          <div class="formula-block">
+            <div class="formula-preview-calculation">
+              <p class="preview-title">{{ t('settings.sandboxTitle', 'Quick Formula Sandbox (100ml Bottle Preview):') }}</p>
+              <ul>
+                <li>{{ t('settings.oilVolume', 'Oil Volume') }}: <b>{{ (100 * (defaultOilPercentage / 100)).toFixed(1) }} ml</b> ({{ defaultOilPercentage }}%)</li>
+                <li>{{ t('settings.alcoholVolume', 'Alcohol Volume') }}: <b>{{ (100 * (1 - defaultOilPercentage / 100)).toFixed(1) }} ml</b> ({{ 100 - defaultOilPercentage }}%)</li>
+                <li>{{ t('settings.alcoholCostFraction', 'Calculated Alcohol Fraction Cost') }}: <span class="text-accent"><b>{{ (((1 - (defaultOilPercentage / 100)) * (100 / 1000)) * alcoholPricePerLiter).toFixed(2) }} DA</b></span></li>
+              </ul>
+            </div>
+            
+            <!-- Warning state triggers if bulk storage is less than 2000 ml (2 Liters) -->
+            <div class="inventory-status-display" :class="{ 'warning-border': alcoholStockMl < 300 }">
+              <p class="preview-title">{{ t('settings.fluidLevels', 'Current Fluid Levels:') }}</p>
+              <div class="progress-bar-bg">
+                <div 
+                  class="progress-bar-fill" 
+                  :style="{ width: Math.min(100, (alcoholStockMl / 1000) * 100) + '%' }"
+                  :class="{ 'low-stock-bar': alcoholStockMl < 300 }"
+                ></div>
+              </div>
+              <span class="stock-status-text">
+                {{ t('settings.stockAvailable', '{amount} ml available in bulk storage', { amount: alcoholStockMl.toFixed(0) }) }}
+                <b v-if="alcoholStockMl < 300" class="critical-tag">{{ t('settings.lowStockWarning', 'Low Inventory Warning!') }}</b>
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.catalog-container {
+  --bg-dark: #0f0f11; 
+  --bg-card: #18181c; 
+  --bg-input: #222227; 
+  --border-subtle: #2d2d34;
+  --text-primary: #f4f4f7; 
+  --text-muted: #8e8e9b; 
+  --color-accent: #34d399;
+  --color-danger: #f43f5e; 
+  --color-interactive: #e4e4e7;
+  font-family: system-ui, sans-serif; 
+  background-color: var(--bg-dark); 
+  color: var(--text-primary);
+  min-height: 100vh; 
+  padding: 32px 24px; 
+  box-sizing: border-box;
+}
+.catalog-header { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+  border-bottom: 1px solid var(--border-subtle); 
+  padding-bottom: 20px; 
+  margin-bottom: 28px; 
+}
+.header-title { 
+  font-size: 1.6rem; 
+  font-weight: 700; 
+  letter-spacing: -0.02em; 
+  margin: 0; 
+}
+.header-subtitle { 
+  font-size: 0.85rem; 
+  color: var(--text-muted); 
+  margin: 4px 0 0 0; 
+}
+.catalog-workspace { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 20px; 
+}
+.settings-grid { 
+  display: grid; 
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); 
+  gap: 24px; 
+}
+.settings-card { 
+  background-color: var(--bg-card); 
+  border: 1px solid var(--border-subtle); 
+  border-radius: 14px; 
+  padding: 24px; 
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25); 
+}
+.card-title { 
+  margin: 0 0 22px 0; 
+  font-size: 0.75rem; 
+  font-weight: 700; 
+  text-transform: uppercase; 
+  letter-spacing: 0.08em; 
+  color: var(--text-muted); 
+}
+.form-group { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 8px; 
+  margin-bottom: 20px; 
+}
+.form-group label { 
+  font-size: 0.8rem; 
+  font-weight: 600; 
+  color: var(--text-primary); 
+}
+.input-prefix-wrapper { 
+  position: relative; 
+  display: flex; 
+  align-items: center; 
+}
+.form-control-input { 
+  width: 100%; 
+  background-color: var(--bg-input); 
+  border: 1px solid var(--border-subtle); 
+  border-radius: 8px; 
+  padding: 10px 48px 10px 12px; 
+  font-size: 0.9rem; 
+  color: #ffffff; 
+  outline: none; 
+}
+.form-control-input:focus { 
+  border-color: var(--color-accent); 
+}
+.input-suffix { 
+  position: absolute; 
+  right: 14px; 
+  font-size: 0.8rem; 
+  font-weight: 700; 
+  color: var(--text-muted); 
+}
+.explanation-card { 
+  background-color: #121215; 
+}
+.formula-block { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 16px; 
+}
+.formula-preview-calculation { 
+  font-size: 0.8rem; 
+  line-height: 1.5; 
+  color: var(--text-primary); 
+}
+.formula-preview-calculation ul { 
+  padding-left: 20px; 
+  margin: 8px 0 0 0; 
+  display: flex; 
+  flex-direction: column; 
+  gap: 4px; 
+}
+.btn-action-save { 
+  background-color: var(--bg-input); 
+  border: 1px solid var(--border-subtle); 
+  color: var(--text-primary); 
+  padding: 10px 16px; 
+  border-radius: 8px; 
+  font-size: 0.85rem; 
+  font-weight: 600; 
+  cursor: pointer; 
+  transition: all 0.15s; 
+}
+.btn-action-save:hover { 
+  background-color: var(--border-subtle); 
+  border-color: var(--color-accent); 
+}
+.text-accent { 
+  color: var(--color-accent); 
+}
+.toast-alert { 
+  position: fixed; 
+  bottom: 24px; 
+  right: 24px; 
+  background-color: #14532d; 
+  border: 1px solid #166534; 
+  color: #bbf7d0; 
+  padding: 12px 20px; 
+  font-size: 0.8rem; 
+  font-weight: 600; 
+  border-radius: 8px; 
+  display: flex; 
+  align-items: center; 
+  gap: 8px; 
+  z-index: 2000; 
+}
+.alert-icon { 
+  background-color: #16a34a; 
+  color: white; 
+  border-radius: 50%; 
+  width: 16px; 
+  height: 16px; 
+  display: inline-flex; 
+  align-items: center; 
+  justify-content: center; 
+  font-size: 0.65rem; 
+}
+
+/* Style additions for ml stock parameters */
+.stock-boundary {
+  margin-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 20px;
+}
+.highlight-label {
+  color: var(--color-accent) !important;
+}
+.stock-input {
+  border-color: rgba(52, 211, 153, 0.2);
+}
+.stock-input:focus {
+  border-color: var(--color-accent);
+}
+.field-help {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin: 4px 0 0 0;
+}
+.inventory-status-display {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+}
+.warning-border {
+  border-color: var(--color-danger);
+}
+.preview-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+}
+.progress-bar-bg {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.progress-bar-fill {
+  background-color: var(--color-accent);
+  height: 100%;
+  transition: width 0.3s ease;
+}
+.low-stock-bar {
+  background-color: var(--color-danger);
+}
+.stock-status-text {
+  font-size: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+.critical-tag {
+  color: var(--color-danger);
+}
+</style>

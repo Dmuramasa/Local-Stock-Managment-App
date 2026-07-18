@@ -6,149 +6,168 @@ import { checkAndCreateLowStockNotification } from './notificationIPC.js';
 export function registerSaleHandlers() {
   
   // 1. Route to log an entire checkout cart at once
-ipcMain.handle('sales:log', async (event, cartItems) => {
-  try {
-    // Expecting cartItems array format: 
-    // Standard: [{ productId: 1, bottleId: 2, quantitySold: 2 }]
-    // Without Glass: [{ productId: 1, bottleId: null, withoutGlass: true, customCapacityMl: 30, customPrice: 1500, quantitySold: 1 }]
-    if (!cartItems || cartItems.length === 0) {
-      return { success: false, error: 'Cannot process an empty cart' };
-    }
+  ipcMain.handle('sales:log', async (event, args) => {
+    try {
+      let cartItems = [];
+      let settings = {};
 
-    const result = await prisma.$transaction(async (tx) => {
-      let globalCartRevenue = 0;
-      let globalCartCost = 0;
-      const itemsToCreate = [];
-
-      for (const item of cartItems) {
-        const product = await tx.product.findUnique({ where: { id: parseInt(item.productId) } });
-        if (!product) throw new Error(`Perfume concentrate profile ID ${item.productId} not found`);
-
-        const qty = parseInt(item.quantitySold) || 1;
-        const ALCOHOL_COST_PER_BOTTLE = parseFloat(process.env.ALCHOHOL_STANDARD_PRICE) || 10.0;
-        
-        let pureOilVolumeNeeded = 0;
-        let unitCost = 0;
-        let unitPrice = 0;
-
-        // --- SAFE CHECK FOR WITHOUT-GLASS / OVERRIDE MODE ---
-        // Ensure we don't treat empty/null string bottleIds as valid glass selections
-        const isWithoutGlass = item.withoutGlass || !item.bottleId || item.bottleId === 'null';
-
-        if (isWithoutGlass) {
-          const rawMlInput = parseFloat(item.customCapacityMl) || 0;
-          pureOilVolumeNeeded = rawMlInput * qty;
-
-          if (product.stockMl < pureOilVolumeNeeded) {
-            throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
-          }
-
-          // COST = (Oil volume used * price per ml) + Standard flat alcohol price
-          const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
-          const totalAlcoholCost = ALCOHOL_COST_PER_BOTTLE * qty;
-          
-          unitCost = (totalOilCost + totalAlcoholCost) / qty;
-          
-          // PRICE = Set manually on the UI
-          unitPrice = parseFloat(item.customPrice) || 0;
-
-          // Connect using Prisma relation syntax to avoid validation errors
-          itemsToCreate.push({
-            quantitySold: qty,
-            priceAtSale: unitPrice,
-            costAtSale: unitCost,
-            product: {
-              connect: { id: product.id }
-            }
-            // bottle connection is omitted entirely since bottleId is optional (?) in schema
-          });
-
-          // Deduct raw juice volume straight from database inventory
-          await tx.product.update({
-            where: { id: product.id },
-            data: { stockMl: { decrement: pureOilVolumeNeeded } },
-          });
-
-          // Trigger automated low stock notification monitor for this product
-          await checkAndCreateLowStockNotification(tx, { productId: product.id });
-
-        } else {
-          // --- STANDARD MODE (WITH GLASS BOTTLE) ---
-          const parsedBottleId = parseInt(item.bottleId);
-          if (isNaN(parsedBottleId)) {
-            throw new Error(`Invalid Bottle ID received: ${item.bottleId}`);
-          }
-
-          const bottle = await tx.bottle.findUnique({ where: { id: parsedBottleId } });
-          if (!bottle) throw new Error(`Bottle model setup ID ${item.bottleId} not found`);
-
-          const totalVolumeInBatch = bottle.capacityMl * qty;
-          pureOilVolumeNeeded = totalVolumeInBatch * (bottle.oilPercentage / 100);
-
-          if (product.stockMl < pureOilVolumeNeeded) {
-            throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
-          }
-
-          const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
-          const totalAlcoholCost = ALCOHOL_COST_PER_BOTTLE * qty;
-          const totalEmptyGlassCost = bottle.bottleCost * qty;
-
-          unitCost = (totalEmptyGlassCost + totalAlcoholCost + totalOilCost) / qty;
-          unitPrice = bottle.baseRetailPrice * product.priceMultiplier;
-
-          // Connect both product and bottle fields explicitly using relation tags
-          itemsToCreate.push({
-            quantitySold: qty,
-            priceAtSale: unitPrice,
-            costAtSale: unitCost,
-            product: {
-              connect: { id: product.id }
-            },
-            bottle: {
-              connect: { id: bottle.id }
-            }
-          });
-
-          await tx.product.update({
-            where: { id: product.id },
-            data: { stockMl: { decrement: pureOilVolumeNeeded } },
-          });
-
-          await tx.bottle.update({
-            where: { id: bottle.id },
-            data: { stock: { decrement: qty } },
-          });
-
-          // Trigger automated low stock notification checks for both assets
-          await checkAndCreateLowStockNotification(tx, { productId: product.id, bottleId: bottle.id });
-        }
-
-        globalCartCost += (unitCost * qty);
-        globalCartRevenue += (unitPrice * qty);
+      if (args && Array.isArray(args)) {
+        cartItems = args;
+      } else if (args && typeof args === 'object') {
+        cartItems = args.cartItems || args.cart || [];
+        settings = args.settings || {};
       }
 
-      const finalInvoice = await tx.sale.create({
-        data: {
-          totalRevenue: globalCartRevenue,
-          totalCost: globalCartCost,
-          items: {
-            create: itemsToCreate
+      if (!cartItems || cartItems.length === 0) {
+        return { success: false, error: 'Cannot process an empty cart' };
+      }
+
+      const ALCOHOL_PRICE_PER_LITER = parseFloat(settings?.alcoholPricePerLiter) || 1200.0;
+      const DEFAULT_OIL_PERCENTAGE = parseFloat(settings?.defaultOilPercentage) || 20.0;
+      const currentAlcoholStockMl = parseFloat(settings?.alcoholStockMl) || 10000.0;
+
+      let totalAlcoholUsedInTransactionMl = 0;
+
+      const result = await prisma.$transaction(async (tx) => {
+        let globalCartRevenue = 0;
+        let globalCartCost = 0;
+        const itemsToCreate = [];
+
+        for (const item of cartItems) {
+          const product = await tx.product.findUnique({ where: { id: parseInt(item.productId) } });
+          if (!product) throw new Error(`Perfume concentrate profile ID ${item.productId} not found`);
+
+          const qty = parseInt(item.quantitySold) || 1;
+          let pureOilVolumeNeeded = 0;
+          let unitCost = 0;
+          let unitPrice = 0;
+
+          const isWithoutGlass = item.withoutGlass || !item.bottleId || item.bottleId === 'null';
+
+          if (isWithoutGlass) {
+            const totalCapacityMl = parseFloat(item.customCapacityMl) || 0;
+            const oilRatio = DEFAULT_OIL_PERCENTAGE / 100;
+            const alcoholRatio = 1 - oilRatio;
+
+            pureOilVolumeNeeded = totalCapacityMl * oilRatio * qty;
+
+            if (product.stockMl < pureOilVolumeNeeded) {
+              throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
+            }
+
+            const calculatedAlcoholCostPerUnit = alcoholRatio * (totalCapacityMl / 1000) * ALCOHOL_PRICE_PER_LITER;
+            const alcoholUsedMl = (totalCapacityMl * alcoholRatio) * qty;
+            totalAlcoholUsedInTransactionMl += alcoholUsedMl;
+
+            const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
+            const totalAlcoholCost = calculatedAlcoholCostPerUnit * qty;
+            
+            unitCost = (totalOilCost + totalAlcoholCost) / qty;
+            unitPrice = parseFloat(item.customPrice) || 0;
+
+            itemsToCreate.push({
+              quantitySold: qty,
+              priceAtSale: unitPrice,
+              costAtSale: unitCost,
+              product: { connect: { id: product.id } }
+            });
+
+            await tx.product.update({
+              where: { id: product.id },
+              data: { stockMl: { decrement: pureOilVolumeNeeded } },
+            });
+
+            await checkAndCreateLowStockNotification(tx, { productId: product.id });
+
+          } else {
+            const parsedBottleId = parseInt(item.bottleId);
+            if (isNaN(parsedBottleId)) {
+              throw new Error(`Invalid Bottle ID received: ${item.bottleId}`);
+            }
+
+            const bottle = await tx.bottle.findUnique({ where: { id: parsedBottleId } });
+            if (!bottle) throw new Error(`Bottle model setup ID ${item.bottleId} not found`);
+
+            const activeOilPercentage = bottle.oilPercentage || DEFAULT_OIL_PERCENTAGE;
+            const oilRatio = activeOilPercentage / 100;
+            const alcoholRatio = 1 - oilRatio;
+
+            pureOilVolumeNeeded = (bottle.capacityMl * oilRatio) * qty;
+
+            if (product.stockMl < pureOilVolumeNeeded) {
+              throw new Error(`Insufficient stock for ${product.name}. Needed: ${pureOilVolumeNeeded.toFixed(1)}ml, Remaining: ${product.stockMl.toFixed(1)}ml`);
+            }
+
+            const calculatedAlcoholCostPerUnit = alcoholRatio * (bottle.capacityMl / 1000) * ALCOHOL_PRICE_PER_LITER;
+            const alcoholUsedMl = (bottle.capacityMl * alcoholRatio) * qty;
+            totalAlcoholUsedInTransactionMl += alcoholUsedMl;
+
+            const totalOilCost = pureOilVolumeNeeded * product.costPerMl;
+            const totalAlcoholCost = calculatedAlcoholCostPerUnit * qty;
+            const totalEmptyGlassCost = bottle.bottleCost * qty;
+
+            unitCost = (totalEmptyGlassCost + totalAlcoholCost + totalOilCost) / qty;
+            unitPrice = bottle.baseRetailPrice * product.priceMultiplier;
+
+            itemsToCreate.push({
+              quantitySold: qty,
+              priceAtSale: unitPrice,
+              costAtSale: unitCost,
+              product: { connect: { id: product.id } },
+              bottle: { connect: { id: bottle.id } }
+            });
+
+            await tx.product.update({
+              where: { id: product.id },
+              data: { stockMl: { decrement: pureOilVolumeNeeded } },
+            });
+
+            await tx.bottle.update({
+              where: { id: bottle.id },
+              data: { stock: { decrement: qty } },
+            });
+
+            await checkAndCreateLowStockNotification(tx, { productId: product.id, bottleId: bottle.id });
           }
-          // if your Sale model also records timestamp or cashier tracking variables, add them here
-        },
-        include: {
-          items: { include: { product: true, bottle: true } }
+
+          globalCartCost += (unitCost * qty);
+          globalCartRevenue += (unitPrice * qty);
         }
+
+        const finalInvoice = await tx.sale.create({
+          data: {
+            totalRevenue: globalCartRevenue,
+            totalCost: globalCartCost,
+            items: { create: itemsToCreate }
+          },
+          include: {
+            items: { include: { product: true, bottle: true } }
+          }
+        });
+
+        const remainingAlcoholStock = currentAlcoholStockMl - totalAlcoholUsedInTransactionMl;
+
+        if (remainingAlcoholStock < 300) {
+          await tx.notification.create({
+            data: {
+              type: 'LOW_STOCK',
+              message: `⚠️ Critical: Bulk Alcohol stock is extremely low! Remaining: ${remainingAlcoholStock.toFixed(0)} ml (Minimum threshold: 300 ml).`,
+              isRead: false 
+            }
+          });
+        }
+
+        return {
+          ...finalInvoice,
+          totalAlcoholUsedMl: parseFloat(totalAlcoholUsedInTransactionMl.toFixed(1))
+        };
       });
 
-      return finalInvoice;
-    });
-
-    return { success: true, data: JSON.parse(JSON.stringify(result)) };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-});
+      return { success: true, data: JSON.parse(JSON.stringify(result)) };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
 
   // 2. Route to get a filtered invoice report ledger
   ipcMain.handle('sales:get-report', async (event, filters = {}) => {
@@ -172,9 +191,7 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
       const sales = await prisma.sale.findMany({
         where: whereClause,
         include: {
-          items: {
-            include: { product: true, bottle: true }
-          }
+          items: { include: { product: true, bottle: true } }
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -203,9 +220,21 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
     }
   });
 
-  // 3. Route to refund an entire cart transaction row (Safely Restores Stock Volume)
-  ipcMain.handle('sales:delete', async (event, saleId) => {
+  // 3. Route to refund an entire transaction row (Safely Restores Stock Volume)
+  ipcMain.handle('sales:delete', async (event, args) => {
     try {
+      const saleId = args?.saleId || args;
+      const settings = args?.settings || {};
+
+      if (!saleId) {
+        return { success: false, error: 'Missing Sale ID parameter for processing deletion' };
+      }
+
+      const ALCOHOL_PRICE_PER_LITER = parseFloat(settings?.alcoholPricePerLiter) || 1200.0;
+      const DEFAULT_OIL_PERCENTAGE = parseFloat(settings?.defaultOilPercentage) || 20.0;
+
+      let totalAlcoholToRefundMl = 0;
+
       await prisma.$transaction(async (tx) => {
         const sale = await tx.sale.findUnique({
           where: { id: parseInt(saleId) },
@@ -216,14 +245,22 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
 
         for (const item of sale.items) {
           let pureOilToReturn = 0;
+          let itemAlcoholToReturnMl = 0;
 
-          // SAFE REFUND: Checks if bottle metadata is null or undefined
-          if (!item.bottleId || !item.bottle) {
-            const ALCOHOL_COST_PER_BOTTLE = parseFloat(process.env.ALCHOHOL_STANDARD_PRICE) || 10.0;
+          const isWithoutGlass = !item.bottleId || !item.bottle;
+
+          if (isWithoutGlass) {
+            const oilRatio = DEFAULT_OIL_PERCENTAGE / 100;
+            const alcoholRatio = 1 - oilRatio;
             
-            // Reverses math layout to find exact raw oil volume used originally:
-            const calculatedTotalOilCost = (item.costAtSale * item.quantitySold) - (ALCOHOL_COST_PER_BOTTLE * item.quantitySold);
-            pureOilToReturn = item.product.costPerMl > 0 ? (calculatedTotalOilCost / item.product.costPerMl) : 0;
+            const costOfOilPerMlInBlend = oilRatio * item.product.costPerMl;
+            const costOfAlcoholPerMlInBlend = alcoholRatio * (ALCOHOL_PRICE_PER_LITER / 1000);
+            const totalCostPerMlOfBlend = costOfOilPerMlInBlend + costOfAlcoholPerMlInBlend;
+
+            const totalCapacityMlRefunded = totalCostPerMlOfBlend > 0 ? (item.costAtSale / totalCostPerMlOfBlend) : 0;
+
+            pureOilToReturn = totalCapacityMlRefunded * oilRatio * item.quantitySold;
+            itemAlcoholToReturnMl = totalCapacityMlRefunded * alcoholRatio * item.quantitySold;
 
             if (pureOilToReturn > 0) {
               await tx.product.update({
@@ -232,8 +269,12 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
               });
             }
           } else {
-            // Standard with-bottle stock recovery
-            pureOilToReturn = (item.bottle.capacityMl * (item.bottle.oilPercentage / 100)) * item.quantitySold;
+            const activeOilPercentage = item.bottle.oilPercentage || DEFAULT_OIL_PERCENTAGE;
+            const oilRatio = activeOilPercentage / 100;
+            const alcoholRatio = 1 - oilRatio;
+
+            pureOilToReturn = (item.bottle.capacityMl * oilRatio) * item.quantitySold;
+            itemAlcoholToReturnMl = (item.bottle.capacityMl * alcoholRatio) * item.quantitySold;
 
             await tx.product.update({
               where: { id: item.productId },
@@ -241,22 +282,28 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
             });
 
             await tx.bottle.update({
-              where: { id: item.bottleId }, // Using safe, non-null ID from query
+              where: { id: item.bottleId }, 
               data: { stock: { increment: item.quantitySold } },
             });
           }
+
+          totalAlcoholToRefundMl += itemAlcoholToReturnMl;
         }
 
         await tx.sale.delete({ where: { id: sale.id } });
       });
 
-      return { success: true, message: 'Cart layout refunded. Materials returned to inventory stock.' };
+      return { 
+        success: true, 
+        message: 'Sale refunded successfully. Materials returned to inventory.',
+        refundedAlcoholMl: parseFloat(totalAlcoholToRefundMl.toFixed(1))
+      };
     } catch (error) {
       return { success: false, error: error.message };
     }
   });
 
-  // 4. Route for Chart Data
+  // 4. Route for Chart Data 
   ipcMain.handle('sales:get-top-products', async (event, limit = 5) => {
     try {
       const groupSales = await prisma.saleItem.groupBy({
@@ -270,11 +317,10 @@ ipcMain.handle('sales:log', async (event, cartItems) => {
         groupSales.map(async (item) => {
           const product = await prisma.product.findUnique({
             where: { id: item.productId },
-            select: { name: true, barcode: true },
+            select: { name: true },
           });
           return {
             name: product?.name || 'Unknown Scent',
-            barcode: product?.barcode || '',
             totalUnitsSold: item._sum.quantitySold || 0,
           };
         })

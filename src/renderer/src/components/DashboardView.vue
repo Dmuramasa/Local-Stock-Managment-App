@@ -129,8 +129,33 @@ const clearDateRange = () => {
 
 const cancelSale = async (id) => {
   if (!confirm(t('dashboard.cancelConfirm'))) return
-  const res = await window.api.deleteSale?.(id)
-  if (res?.success) loadDashboardData()
+
+  // 1. Fetch current configurations from localStorage
+  const currentStockMl = parseFloat(localStorage.getItem('setting_alcohol_stock')) || 10000.0
+  const settingsPayload = {
+    alcoholPricePerLiter: parseFloat(localStorage.getItem('setting_alcohol_price')) || 1200.0,
+    defaultOilPercentage: parseFloat(localStorage.getItem('setting_oil_percentage')) || 20.0
+  }
+
+  // 2. Call deleteSale passing the structured object required by the backend
+  const res = await window.api.deleteSale?.({
+    saleId: id,
+    settings: settingsPayload
+  })
+
+  if (res?.success) {
+    // 🟢 Restore the precisely calculated bulk alcohol back to your local stock
+    const alcoholRefunded = res.refundedAlcoholMl || 0
+    if (alcoholRefunded > 0) {
+      const newStock = currentStockMl + alcoholRefunded
+      localStorage.setItem('setting_alcohol_stock', newStock.toFixed(1))
+    }
+
+    // 3. Refresh dashboard charts, analytics KPIs, and local state
+    loadDashboardData()
+  } else {
+    alert(t('sales.deleteError', { message: res?.error || 'Could not process refund' }))
+  }
 }
 
 // Open modal handler

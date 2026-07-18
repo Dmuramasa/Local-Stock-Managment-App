@@ -13,7 +13,7 @@ const storeAPI = {
   getProducts: () => ipcRenderer.invoke('products:get-all'), // Renamed to match Vue call
   getAllProducts: () => ipcRenderer.invoke('products:get-all'), // Kept for safety
   getOneProduct: (lookupData) => ipcRenderer.invoke('products:get-one', lookupData),
-  updateProduct: (id, updateData) => ipcRenderer.invoke('products:update', { id, updateData }),
+  updateProduct: ( updateData) => ipcRenderer.invoke('products:update',  updateData ),
   deleteProduct: (id) => ipcRenderer.invoke('products:delete', id),
 
   // 📂 PRODUCT CATEGORIES METHODS
@@ -28,7 +28,7 @@ const storeAPI = {
   getBottles: () => ipcRenderer.invoke('bottles:get-all'), 
   getAllBottles: () => ipcRenderer.invoke('bottles:get-all'),
   deleteBottle: (id) => ipcRenderer.invoke('bottles:delete', id),
-
+  updateBottle: (id, updateData) => ipcRenderer.invoke('bottles:update', { id, updateData }),
   // 💳 SHOPPING CART / SALES SYSTEM METHODS
   logSale: (cartItems) => ipcRenderer.invoke('sales:log', cartItems),
   getSalesReport: (filters) => ipcRenderer.invoke('sales:get-report', filters),

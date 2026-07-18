@@ -306,7 +306,7 @@ const adjustQuickQuantity = (amt) => {
 const checkout = async () => {
   if (cart.value.length === 0) return
 
-  // Payload format matching Backend Transaction schema exactly
+  // 1. Format payload to match the backend expectations
   const cleanPayload = cart.value.map(item => ({
     productId: item.productId,
     bottleId: item.bottleId, // nullable
@@ -317,11 +317,30 @@ const checkout = async () => {
     customPrice: item.customPrice
   }))
 
-  const response = await window.api.logSale(cleanPayload)
+  // 2. Fetch current configurations directly from localStorage
+  const currentStockMl = parseFloat(localStorage.getItem('setting_alcohol_stock')) || 10000.0
+  const settingsPayload = {
+    alcoholPricePerLiter: parseFloat(localStorage.getItem('setting_alcohol_price')) || 1200.0,
+    defaultOilPercentage: parseFloat(localStorage.getItem('setting_oil_percentage')) || 20.0,
+    alcoholStockMl: currentStockMl
+  }
+
+  // 3. Log sale with wrapped cartItems and dynamic settings parameters
+  const response = await window.api.logSale({
+    cartItems: cleanPayload,
+    settings: settingsPayload
+  })
 
   if (response && response.success) {
     triggerToast(t('pos.saleSuccess'))
     cart.value = []
+
+    // 🟢 Deduct precisely consumed bulk alcohol from localStorage
+    const alcoholUsed = response.data?.totalAlcoholUsedMl || 0
+    if (alcoholUsed > 0) {
+      const newStock = Math.max(0, currentStockMl - alcoholUsed)
+      localStorage.setItem('setting_alcohol_stock', newStock.toFixed(1))
+    }
     
     // Refresh product stock amounts
     const prodRes = await window.api.getProducts()
@@ -477,7 +496,7 @@ const triggerToast = (msg) => {
 
         <!-- SALE MODE SELECTOR: STANDARD BOTTLE VS CUSTOM POUR -->
         <div class="control-card py-3 px-4 flex flex-row items-center gap-4 border-b border-gray-100">
-          <span class="text-xs font-black uppercase text-gray-400 tracking-wider">Sale Type:</span>
+          <span class="text-xs font-black uppercase text-gray-400 tracking-wider">{{ t('pos.saleType') }}</span>
           <div class="filter-strip flex gap-2">
             <button 
               type="button" 

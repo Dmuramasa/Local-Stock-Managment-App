@@ -94,7 +94,6 @@ export function setupDashboardIPCs() {
       const products = await prisma.product.findMany({
         select: {
           id: true,
-          barcode: true,
           name: true,
           stockMl: true,
           costPerMl: true,

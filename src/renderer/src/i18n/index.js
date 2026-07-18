@@ -11,7 +11,8 @@ const messages = {
       dashboard: 'Ledgers & Reports',
       language: 'Language',
       admin: 'Admin Lab',
-      cashier: 'Cashier Mode'
+      cashier: 'Cashier Mode',
+      categories:'Categories'
     },
     pos: {
       title: 'Cashier Desk Terminal',
@@ -54,7 +55,11 @@ const messages = {
       addSuccess: 'Added {name} successfully.',
       insufficientStock: 'Insufficient Stock! Remaining reservoir capacity is {value}ml.',
       saleSuccess: 'Sale finalized successfully!',
-      saleError: 'Error saving sale: {message}'
+      saleError: 'Error saving sale: {message}',
+      allCats:'all',
+      saleType:'Sale type :',
+      standardGlass:'With Bottle',
+      withoutGlass:'without Glass'
     },
     oils: {
       pageTitle: '🛢️ Oil Concentrates Vault',
@@ -89,7 +94,14 @@ const messages = {
       formTier3: '×3 Luxury Tier',
       formSubmitCreate: 'Save Concentrate Entry',
       formSubmitEdit: 'Apply Changes',
-      formAlert: 'Please fill in all product form fields.'
+      formAlert: 'Please fill in all product form fields.',
+      FormulaSpecifications:'Formula Specifications',
+    barcode: 'Barcode',
+    formulaName:'Formula name',
+    curentStockVolume:'current stock volume',
+    baseCost:'base cost / ml',
+    tierMultiplier:'tier multiplier',
+    categories:'Associated categories'
     },
     glassware: {
       pageTitle: '🍾 Glassware Blueprints',
@@ -227,7 +239,69 @@ const messages = {
       luxury: 'Luxury',
       all: 'All',
       currencyDa: 'DA'
+    },
+  "categories": {
+    "title": "Categories",
+    "subtitle": "Manage and group your items with custom catalog identifiers",
+    "search": "Search categories...",
+    "addNew": "Add Category",
+    "edit": "Edit",
+    "delete": "Delete",
+    "newCategory": "New Category",
+    "editCategory": "Edit Category",
+    "name": "Category Name",
+    "namePlaceholder": "e.g., Essential Oils, Premium Glass",
+    "color": "Theme Color",
+    "customColor": "Custom HEX Color",
+    "save": "Save",
+    "cancel": "Cancel",
+    "noCategories": "No categories found matching your search.",
+    "confirmDelete": "Are you sure you want to permanently delete this category?",
+    "nameRequired": "Category name cannot be empty.",
+    "loadError": "Failed to load categories from database.",
+    "saveFailed": "Unable to save category updates.",
+    "createSuccess": "Category created successfully!",
+    "updateSuccess": "Category updated successfully!",
+    "deleteSuccess": "Category removed successfully!",
+    "deleteFailed": "Failed to delete target category."
+  },
+  "settings": {
+    "pageTitle": "System Settings",
+    "pageSubtitle": "Configure calculations, variables, and bulk liquids.",
+    "saveConfig": "Save Configurations",
+    "toastSuccess": "Configurations and stock updated successfully!",
+    "formulationParams": "Formulation Parameters",
+    "alcoholPrice": "Base Alcohol Cost (per Liter)",
+    "oilPercentage": "Default Oil Concentration",
+    "alcoholStock": "Alcohol Stock Inventory",
+    "stockHelp": "Your bulk alcohol reserve in milliliters. Sales will automatically subtract from this amount.",
+    "mathEngine": "Active Math Engine Logic",
+    "sandboxTitle": "Quick Formula Sandbox (100ml Bottle Preview):",
+    "oilVolume": "Oil Volume",
+    "alcoholVolume": "Alcohol Volume",
+    "alcoholCostFraction": "Calculated Alcohol Fraction Cost",
+    "fluidLevels": "Current Fluid Levels",
+    "stockAvailable": "{amount} ml available in bulk storage",
+    "lowStockWarning": "Low Inventory Warning!"
+  },
+  "notifications": {
+    "pageTitle": "Stock Alerts Center",
+    "pageSubtitle": "Track low and out-of-stock inventory components in real time.",
+    "markAll": "Mark All as Read",
+    "tableTitle": "System Status Logs",
+    "status": "Status",
+    "alertMessage": "Alert Message",
+    "loggedAt": "Timestamp",
+    "loading": "Loading active alert streams...",
+    "emptySubtitle": "No inventory items are currently running critically low on stock.",
+    "critical": "CRITICAL",
+    "warning": "LOW STOCK",
+    "tabs": {
+      "unread": "Unread Warnings",
+      "all": "All History Log"
     }
+  },
+
   },
   fr: {
     sidebar: {
@@ -239,7 +313,8 @@ const messages = {
       dashboard: 'Registres et rapports',
       language: 'Langue',
       admin: 'Admin Lab',
-      cashier: 'Mode caisse'
+      cashier: 'Mode caisse',
+      categories:'Catégories'
     },
     pos: {
       title: 'Terminal de caisse',
@@ -282,7 +357,11 @@ const messages = {
       addSuccess: '{name} ajouté avec succès.',
       insufficientStock: 'Stock insuffisant ! Capacité restante du réservoir : {value}ml.',
       saleSuccess: 'Vente finalisée avec succès !',
-      saleError: 'Erreur lors de l\'enregistrement de la vente : {message}'
+      saleError: 'Erreur lors de l\'enregistrement de la vente : {message}',
+      allCats:'tout',
+   saleType: 'Type de vente :',
+  standardGlass: 'Avec bouteille',
+  withoutGlass: 'Sans verre'
     },
     oils: {
       pageTitle: '🛢️ Coffre des concentrés',
@@ -317,7 +396,14 @@ const messages = {
       formTier3: '×3 Niveau luxe',
       formSubmitCreate: 'Enregistrer le concentré',
       formSubmitEdit: 'Appliquer les changements',
-      formAlert: 'Veuillez remplir tous les champs du formulaire.'
+      formAlert: 'Veuillez remplir tous les champs du formulaire.',
+      FormulaSpecifications: 'Spécifications de la formule',
+  barcode: 'Code-barres',
+  formulaName: 'Nom de la formule',
+  curentStockVolume: 'Volume de stock actuel',
+  baseCost: 'Coût de base / ml',
+  tierMultiplier: 'Multiplicateur de niveau',
+  categories: 'Catégories associées'
     },
     glassware: {
       pageTitle: '🍾 Modèles de verrerie',
@@ -455,7 +541,69 @@ const messages = {
       luxury: 'Luxe',
       all: 'Tout',
       currencyDa: 'DA'
+    },
+"categories": {
+    "title": "Catégories",
+    "subtitle": "Gérez et regroupez vos articles avec des identifiants personnalisés",
+    "search": "Rechercher une catégorie...",
+    "addNew": "Ajouter",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "newCategory": "Nouvelle Catégorie",
+    "editCategory": "Modifier la Catégorie",
+    "name": "Nom de la Catégorie",
+    "namePlaceholder": "ex: Huiles Essentielles, Verres Premium",
+    "color": "Couleur du Thème",
+    "customColor": "Couleur HEX Personnalisée",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "noCategories": "Aucune catégorie ne correspond à votre recherche.",
+    "confirmDelete": "Êtes-vous sûr de vouloir supprimer définitivement cette catégorie ?",
+    "nameRequired": "Le nom de la catégorie est obligatoire.",
+    "loadError": "Échec du chargement des catégories depuis la base de données.",
+    "saveFailed": "Impossible d'enregistrer les modifications de la catégorie.",
+    "createSuccess": "Catégorie créée avec succès !",
+    "updateSuccess": "Catégorie mise à jour avec succès !",
+    "deleteSuccess": "Catégorie supprimée avec succès !",
+    "deleteFailed": "Échec de la suppression de la catégorie cible."
+  },
+  "settings": {
+    "pageTitle": "Paramètres Système",
+    "pageSubtitle": "Configurez les calculs, les variables et les liquides en vrac.",
+    "saveConfig": "Enregistrer les Configurations",
+    "toastSuccess": "Configurations et stock mis à jour avec succès !",
+    "formulationParams": "Paramètres de Formulation",
+    "alcoholPrice": "Coût de Base de l'Alcool (par Litre)",
+    "oilPercentage": "Concentration d'Huile par Défaut",
+    "alcoholStock": "Inventaire du Stock d'Alcool",
+    "stockHelp": "Votre réserve d'alcool en vrac en millilitres. Les ventes seront automatiquement déduites de ce montant.",
+    "mathEngine": "Logique active du moteur mathématique",
+    "sandboxTitle": "Aperçu de la Formule (Aperçu d'une bouteille de 100ml) :",
+    "oilVolume": "Volume d'Huile",
+    "alcoholVolume": "Volume d'Alcool",
+    "alcoholCostFraction": "Coût de la Fraction d'Alcool Calculé",
+    "fluidLevels": "Niveaux de Fluide Actuels",
+    "stockAvailable": "{amount} ml disponible dans le stockage en vrac",
+    "lowStockWarning": "Alerte de Stock Bas !"
+  },
+  "notifications": {
+    "pageTitle": "Centre d'Alertes de Stock",
+    "pageSubtitle": "Suivez en temps réel les composants d'inventaire faibles et en rupture de stock.",
+    "markAll": "Tout marquer comme lu",
+    "tableTitle": "Journaux d'état du système",
+    "status": "Statut",
+    "alertMessage": "Message d'alerte",
+    "loggedAt": "Horodatage",
+    "loading": "Chargement des flux d'alertes actifs...",
+    "emptySubtitle": "Aucun article de l'inventaire n'est actuellement en stock critique.",
+    "critical": "CRITIQUE",
+    "warning": "STOCK FAIBLE",
+    "tabs": {
+      "unread": "Avertissements non lus",
+      "all": "Historique complet"
     }
+  },
+
   },
   ar: {
     sidebar: {
@@ -467,7 +615,8 @@ const messages = {
       dashboard: 'السجلات والتقارير',
       language: 'اللغة',
       admin: 'مشرف المختبر',
-      cashier: 'وضع الكاشير'
+      cashier: 'وضع الكاشير',
+      categories: 'الفئات'
     },
     pos: {
       title: 'طرفية الكاشير',
@@ -510,7 +659,11 @@ const messages = {
       addSuccess: 'تمت إضافة {name} بنجاح.',
       insufficientStock: 'المخزون غير كاف! المتبقي في الخزان: {value}مل.',
       saleSuccess: 'تم إنهاء البيع بنجاح!',
-      saleError: 'خطأ أثناء حفظ البيع: {message}'
+      saleError: 'خطأ أثناء حفظ البيع: {message}',
+      allCats:'جميع',
+      saleType: 'نوع البيع :',
+  standardGlass: 'مع زجاجة',
+  withoutGlass: 'بدون زجاج'
     },
     oils: {
       pageTitle: '🛢️ خزنة المركّبات',
@@ -545,7 +698,14 @@ const messages = {
       formTier3: '×3 مستوى فاخر',
       formSubmitCreate: 'حفظ إدخال الزيت',
       formSubmitEdit: 'تطبيق التغييرات',
-      formAlert: 'يرجى ملء جميع حقول نموذج الزيت.'
+      formAlert: 'يرجى ملء جميع حقول نموذج الزيت.',
+      FormulaSpecifications: 'مواصفات التركيبة',
+  barcode: 'الباركود',
+  formulaName: 'اسم التركيبة',
+  curentStockVolume: 'حجم المخزون الحالي',
+  baseCost: 'التكلفة الأساسية / مل',
+  tierMultiplier: 'مضاعف الفئة',
+  categories: 'الفئات المرتبطة'
     },
     glassware: {
       pageTitle: '🍾 تصاميم الزجاج',
@@ -683,7 +843,69 @@ const messages = {
       luxury: 'فاخر',
       all: 'الكل',
       currencyDa: 'د.ج'
+    },
+categories: {
+    "title": "الفئات",
+    "subtitle": "تنظيم وإدارة عناصرك باستخدام معرفات مخصصة",
+    "search": "البحث عن فئة...",
+    "addNew": "إضافة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "newCategory": "فئة جديدة",
+    "editCategory": "تعديل الفئة",
+    "name": "اسم الفئة",
+    "namePlaceholder": "مثال: زيوت عطرية، زجاج فاخر",
+    "color": "لون الفئة",
+    "customColor": "رمز لون مخصص (HEX)",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "noCategories": "لم يتم العثور على فئات تطابق بحثك.",
+    "confirmDelete": "هل أنت متأكد من أنك تريد حذف هذه الفئة نهائياً؟",
+    "nameRequired": "اسم الفئة مطلوب ولا يمكن تركه فارغاً.",
+    "loadError": "فشل تحميل الفئات من قاعدة البيانات.",
+    "saveFailed": "تعذر حفظ تعديلات الفئة.",
+    "createSuccess": "تم إنشاء الفئة بنجاح!",
+    "updateSuccess": "تم تحديث الفئة بنجاح!",
+    "deleteSuccess": "تم حذف الفئة بنجاح!",
+    "deleteFailed": "فشل حذف الفئة المحددة."
+  },
+  settings: {
+    "pageTitle": "إعدادات النظام",
+    "pageSubtitle": "تكوين الحسابات، المتغيرات، والسوائل السائبة.",
+    "saveConfig": "حفظ الإعدادات",
+    "toastSuccess": "تم تحديث التكوينات والمخزون بنجاح!",
+    "formulationParams": "معايير التركيبة",
+    "alcoholPrice": "تكلفة الكحول الأساسية (لكل لتر)",
+    "oilPercentage": "تركيز الزيت الافتراضي",
+    "alcoholStock": "مخزون الكحول المتوفر",
+    "stockHelp": "مخزون الكحول السائب بالمليلتر. سيتم خصم المبيعات تلقائياً من هذه الكمية.",
+    "mathEngine": "منطق محرك الحسابات النشط",
+    "sandboxTitle": "معاينة الصيغة الرياضية (زجاجة سعة 100 مل):",
+    "oilVolume": "حجم الزيت",
+    "alcoholVolume": "حجم الكحول",
+    "alcoholCostFraction": "تكلفة حصة الكحول المحسوبة",
+    "fluidLevels": "مستويات السوائل الحالية",
+    "stockAvailable": "{amount} مل متوفر في المخزن السائب",
+    "lowStockWarning": "تحذير: المخزون منخفض!"
+  },
+  notifications: {
+    "pageTitle": "مركز تنبيهات المخزون",
+    "pageSubtitle": "تتبع عناصر المخزون المنخفضة والمنتهية في الوقت الفعلي.",
+    "markAll": "تحديد الكل كمقروء",
+    "tableTitle": "سجلات حالة النظام",
+    "status": "الحالة",
+    "alertMessage": "رسالة التنبيه",
+    "loggedAt": "الطابع الزمني",
+    "loading": "جاري تحميل تدفقات التنبيهات النشطة...",
+    "emptySubtitle": "لا توجد عناصر مخزون مستوياتها منخفضة حالياً.",
+    "critical": "حرج",
+    "warning": "مخزون منخفض",
+    "tabs": {
+      "unread": "تحذيرات غير مقروءة",
+      "all": "سجل التاريخ الكامل"
     }
+  },
+
   }
 }
 

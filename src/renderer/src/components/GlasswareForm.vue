@@ -1,6 +1,6 @@
 <!-- src/renderer/src/components/GlasswareForm.vue -->
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -8,7 +8,15 @@ const { t } = useI18n()
 const props = defineProps({
   bottleData: {
     type: Object,
-    default: () => ({ name: '', capacityMl: '', bottleCost: '', baseRetailPrice: '', stock: '', imagePath: '' })
+    default: () => ({ 
+      id: null,
+      name: '', 
+      capacityMl: '', 
+      bottleCost: '', 
+      baseRetailPrice: '', 
+      stock: '', 
+      imagePath: '' 
+    })
   },
   isEditing: {
     type: Boolean,
@@ -18,8 +26,28 @@ const props = defineProps({
 
 const emit = defineEmits(['saved', 'cancel'])
 
-const currentBottle = ref({ ...props.bottleData })
-const localImagePreviewUrl = ref(props.bottleData.imagePath ? `file://${props.bottleData.imagePath}` : '')
+// 1. Initialize local reactive state safely
+const currentBottle = ref({
+  name: '',
+  capacityMl: '',
+  bottleCost: '',
+  baseRetailPrice: '',
+  stock: '',
+  imagePath: ''
+})
+const localImagePreviewUrl = ref('')
+
+// 2. 🌟 Watch props.bottleData to hydrate the form when editing toggles!
+watch(
+  () => props.bottleData,
+  (newData) => {
+    if (newData) {
+      currentBottle.value = { ...newData }
+      localImagePreviewUrl.value = newData.imagePath ? `file://${newData.imagePath}` : ''
+    }
+  },
+  { immediate: true, deep: true }
+)
 
 const triggerFilePicker = async () => {
   try {
@@ -42,37 +70,50 @@ const removeSelectedImage = () => {
 }
 
 const handleSubmit = async () => {
-  if (!currentBottle.value.name || !currentBottle.value.capacityMl || !currentBottle.value.bottleCost || !currentBottle.value.baseRetailPrice) {
+  const bottle = currentBottle.value
+
+  if (!bottle.name || !bottle.capacityMl || !bottle.bottleCost || !bottle.baseRetailPrice) {
     return alert(t('glassware.formAlert'))
   }
   
   const completePayload = {
-    name: currentBottle.value.name,
-    capacityMl: Number(currentBottle.value.capacityMl),
-    bottleCost: Number(currentBottle.value.bottleCost),
-    baseRetailPrice: Number(currentBottle.value.baseRetailPrice),
-    stock: Number(currentBottle.value.stock || 0),
-    imagePath: currentBottle.value.imagePath,
+    name: String(bottle.name).trim(),
+    capacityMl: Number(bottle.capacityMl),
+    bottleCost: Number(bottle.bottleCost),
+    baseRetailPrice: Number(bottle.baseRetailPrice),
+    stock: Number(bottle.stock || 0),
+    imagePath: bottle.imagePath || '',
     oilPercentage: 35
   }
 
-  let res
-  if (props.isEditing) {
-    res = await window.api.updateBottle?.({ id: currentBottle.value.id, ...completePayload })
-  } else {
-    res = await window.api.createBottle(completePayload)
-  }
+  try {
+    let res
+    if (props.isEditing) {
+      const bottleId = Number(bottle.id)
+      if (!bottleId) {
+        alert("Error: Bottle ID is missing for editing.")
+        return
+      }
+      // 🟢 FIX: Send ID and payload parameters separately to match backend IPC signatures
+res = await window.api.updateBottle?.(bottleId, completePayload)    } else {
+      res = await window.api.createBottle(completePayload)
+    }
 
-  if (res?.success) {
-    emit('saved', props.isEditing ? t('glassware.formSubmitEdit') : t('glassware.formSubmitCreate'))
+    if (res?.success) {
+      emit('saved', props.isEditing ? t('glassware.formSubmitEdit') : t('glassware.formSubmitCreate'))
+    } else {
+      alert(`Save Failed: ${res?.error || 'Unknown database error'}`)
+    }
+  } catch (error) {
+    console.error("IPC Communication Crash:", error)
+    alert(`System Error: ${error.message}`)
   }
 }
 </script>
 
 <template>
-  <!-- Clicking mask directly triggers cancel close -->
-  <div class="popup-backdrop" @click.self="emit('cancel')">
-    <section class="form-card popup-window">
+  <div class="popup-backdrop" @mousedown.self="emit('cancel')">
+    <section class="form-card popup-window" @mousedown.stop>
       <div class="form-header">
         <h3 class="card-title">{{ isEditing ? t('glassware.formTitleEdit') : t('glassware.formTitleCreate') }}</h3>
         <button type="button" class="btn-close" @click="emit('cancel')">✕</button>

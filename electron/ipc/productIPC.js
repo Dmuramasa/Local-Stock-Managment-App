@@ -91,23 +91,34 @@ export function registerProductHandlers() {
   });
 
   // 4. Route to update an oil variant (e.g., refilling liquid stock or changing tier)
+// 4. Route to update an oil variant (Flat payload version)
   ipcMain.removeHandler && ipcMain.removeHandler('products:update')
-  ipcMain.handle('products:update', async (event, { id, updateData }) => {
+  ipcMain.handle('products:update', async (event, flatPayload) => {
     try {
+      const { id, categoryIds, ...restOfData } = flatPayload;
+
+      if (!id) {
+        return { success: false, error: 'Product ID is required for updating.' };
+      }
+
       const updatedProduct = await prisma.product.update({
         where: { id: parseInt(id) },
         data: {
-          barcode: updateData.barcode,
-          name: updateData.name,
-          costPerMl: updateData.costPerMl ? parseFloat(updateData.costPerMl) : undefined,
-          priceMultiplier: updateData.priceMultiplier ? parseInt(updateData.priceMultiplier) : undefined,
-          stockMl: updateData.stockMl ? parseFloat(updateData.stockMl) : undefined,
-          categoryId: updateData.categoryId ? parseInt(updateData.categoryId) : null,
+          name: restOfData.name,
+          costPerMl: restOfData.costPerMl !== undefined && restOfData.costPerMl !== '' ? parseFloat(restOfData.costPerMl) : undefined,
+          priceMultiplier: restOfData.priceMultiplier !== undefined && restOfData.priceMultiplier !== '' ? parseInt(restOfData.priceMultiplier) : undefined,
+          stockMl: restOfData.stockMl !== undefined && restOfData.stockMl !== '' ? parseFloat(restOfData.stockMl) : undefined,
+          
+          categories: {
+            set: (categoryIds || []).map(catId => ({ id: parseInt(catId) }))
+          }
         },
-        include: { category: true }, // Include category data
+        include: { categories: true }, 
       });
+
       return { success: true, data: JSON.parse(JSON.stringify(updatedProduct)) };
     } catch (error) {
+      console.error("IPC Update Error:", error);
       return { success: false, error: error.message };
     }
   });

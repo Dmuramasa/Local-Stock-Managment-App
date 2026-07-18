@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, toRaw } from 'vue'
+import { ref, onMounted, computed, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -8,12 +8,11 @@ const props = defineProps({
   productData: {
     type: Object,
     default: () => ({ 
-      barcode: '00007', 
       name: '', 
       costPerMl: '', 
       priceMultiplier: 1, 
       stockMl: '',
-      categories: [] // 👈 Expects an array of category objects from DB now
+      categories: []
     })
   },
   isEditing: {
@@ -24,12 +23,37 @@ const props = defineProps({
 
 const emit = defineEmits(['saved', 'cancel'])
 
-// Shallow copy of product data
-const currentProduct = ref({ ...props.productData })
+// 1. Initialize empty state safely to prevent setup crashes
+const currentProduct = ref({
+  id: null,
+  name: '',
+  costPerMl: '',
+  priceMultiplier: 1,
+  stockMl: '',
+  categories: []
+})
 
-// 🔗 Trace selected category IDs locally in an array
-const selectedCategoryIds = ref(
-  props.productData.categories ? props.productData.categories.map(c => c.id) : []
+const selectedCategoryIds = ref([])
+
+// 2. Watch props.productData to copy data when the modal actually receives it
+//  This fixes the crash and allows the component to load
+watch(
+  () => props.productData,
+  (newData) => {
+    // Check if newData actually has keys to prevent over-writing with an empty parent object
+    if (newData && Object.keys(newData).length > 0) {
+      currentProduct.value = {
+        id: newData.id || null,
+        name: newData.name || '',
+        costPerMl: newData.costPerMl !== undefined ? newData.costPerMl : '',
+        priceMultiplier: newData.priceMultiplier || 1,
+        stockMl: newData.stockMl !== undefined ? newData.stockMl : '',
+        categories: newData.categories || []
+      }
+      selectedCategoryIds.value = newData.categories ? newData.categories.map(c => c.id) : []
+    }
+  },
+  { immediate: true, deep: true }
 )
 
 // --- Category Select & Search State ---
@@ -67,9 +91,9 @@ const selectedCategoryObjects = computed(() => {
 const toggleCategory = (category) => {
   const index = selectedCategoryIds.value.indexOf(category.id)
   if (index === -1) {
-    selectedCategoryIds.value.push(category.id) // Select
+    selectedCategoryIds.value.push(category.id)
   } else {
-    selectedCategoryIds.value.splice(index, 1) // Unselect
+    selectedCategoryIds.value.splice(index, 1)
   }
 }
 
@@ -83,38 +107,43 @@ const closeDropdown = () => {
   isDropdownOpen.value = false
 }
 
-// Handle Form Submission
+// Handle Form Submission safely
 const handleSubmit = async () => {
-  if (!currentProduct.value.name || !currentProduct.value.costPerMl || !currentProduct.value.stockMl) {
+  const product = currentProduct.value;
+
+  // Strict check ensuring 0 is treated as a valid value, only catching empty fields
+  if (!product?.name?.trim() || product?.costPerMl === '' || product?.stockMl === '') {
     return alert(t('oils.formAlert'))
   }
 
   try {
-    // Build clean non-reactive payload to avoid IPC proxy errors
-    const payload = {
-      barcode: String(currentProduct.value.barcode || '00007'),
-      name: String(currentProduct.value.name).trim(),
-      costPerMl: Number(currentProduct.value.costPerMl),
-      priceMultiplier: Number(currentProduct.value.priceMultiplier),
-      stockMl: Number(currentProduct.value.stockMl),
-      // 🔗 Pass the raw array of integers to our modified products:create handler
+    const dataToSend = {
+      name: String(product.name).trim(),
+      costPerMl: Number(product.costPerMl),
+      priceMultiplier: Number(product.priceMultiplier || 1),
+      stockMl: Number(product.stockMl),
       categoryIds: toRaw(selectedCategoryIds.value)
     }
     
     let res
     if (props.isEditing) {
-      const productId = Number(currentProduct.value.id)
+      const productId = Number(product.id)
       if (!productId) {
         alert("Error: Product ID is missing for editing.")
         return
       }
-      // Make sure your update handler matches this key
-      res = await window.api.updateProduct?.({ id: productId, ...payload })
+      
+      //  Explicitly wrap both id and data so the backend can destructure it without errors
+      res = await window.api.updateProduct?.({ 
+       id: productId,
+  ...dataToSend
+      })
     } else {
-      res = await window.api.createProduct(payload)
+      res = await window.api.createProduct(dataToSend)
     }
 
-    if (res?.success) {
+    // Safe response extraction to prevent reading '.success' of undefined
+    if (res && res.success) {
       emit('saved', props.isEditing ? t('oils.formSubmitEdit') : t('oils.formSubmitCreate'))
     } else {
       alert(`Save Failed: ${res?.error || 'Unknown database error'}`)
@@ -128,7 +157,7 @@ const handleSubmit = async () => {
 
 <template>
   <div class="popup-backdrop" @click.self="emit('cancel')">
-    <section class="form-card popup-window" v-click-outside="closeDropdown">
+    <section class="form-card popup-window">
       <div class="form-header">
         <h3 class="card-title">{{ isEditing ? t('oils.formTitleEdit') : t('oils.formTitleCreate') }}</h3>
         <button type="button" class="btn-close" @click="emit('cancel')">✕</button>
@@ -143,7 +172,8 @@ const handleSubmit = async () => {
 
         <div class="input-group search-select-container">
           <label>Categories</label>
-          <div class="custom-select-wrapper">
+          <!-- Fixed v-click-outside scope by moving it explicitly to the select container element -->
+          <div class="custom-select-wrapper" v-click-outside="closeDropdown">
             <div 
               class="custom-select-trigger multi-trigger" 
               :class="{ 'dropdown-active': isDropdownOpen }"
@@ -168,12 +198,14 @@ const handleSubmit = async () => {
             <transition name="dropdown-fade">
               <div v-if="isDropdownOpen" class="dropdown-menu-container">
                 <div class="dropdown-search-wrapper">
+                  <!-- Added .prevent to Enter key down behavior to safeguard against premature submissions -->
                   <input 
                     v-model="categorySearchQuery"
                     type="text" 
                     class="dropdown-search-input" 
                     placeholder="Search categories..."
                     @click.stop
+                    @keydown.enter.prevent
                   />
                 </div>
                 

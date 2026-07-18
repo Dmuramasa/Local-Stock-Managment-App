@@ -7,10 +7,10 @@ import OilsView from './components/OilsView.vue'
 import GlasswareView from './components/GlasswareView.vue'
 import CategoryView from './components/CategoriesView.vue'
 import NotificationsView from './components/NotificationsView.vue'
+import SettingsView from './components/SettingsView.vue' // ⚙️ Import Settings component
 
 const { t, locale } = useI18n()
 
-// Reactive state tracking the active page view row
 const currentView = ref('pos')
 const hasUnreadNotifications = ref(false)
 const isLangDropdownOpen = ref(false)
@@ -22,7 +22,8 @@ const views = {
   glassware: GlasswareView,
   dashboard: DashboardView,
   categories: CategoryView,
-  notifications: NotificationsView
+  notifications: NotificationsView,
+  settings: SettingsView // ⚙️ Map configuration settings route
 }
 
 const switchLanguage = (lang) => {
@@ -34,17 +35,15 @@ const toggleLangDropdown = () => {
   isLangDropdownOpen.value = !isLangDropdownOpen.value
 }
 
-// Close the dropdown if clicking anywhere else on the screen
 const closeDropdownOnOuterClick = (e) => {
   if (!e.target.closest('.language-switcher-dropdown')) {
     isLangDropdownOpen.value = false
   }
 }
 
-// Check database for active notifications
 const checkNotifications = async () => {
   try {
-    const response = await window.api.getNotifications(false) // Fetch unread only
+    const response = await window.api.getNotifications(false)
     if (response.success) {
       hasUnreadNotifications.value = response.data.length > 0
     }
@@ -56,7 +55,6 @@ const checkNotifications = async () => {
 onMounted(() => {
   checkNotifications()
   window.addEventListener('click', closeDropdownOnOuterClick)
-  // Poll database every 10 seconds to catch stock drops in real time
   pollingInterval = setInterval(checkNotifications, 10000)
 })
 
@@ -86,6 +84,15 @@ onUnmounted(() => {
             <span class="nav-text">{{ t('sidebar.pos') }}</span>
           </button>
 
+               <button 
+            type="button"
+            @click="currentView = 'dashboard'"
+            :class="['nav-link', currentView === 'dashboard' ? 'active' : '']"
+          >
+            <span class="nav-icon">📊</span> 
+            <span class="nav-text">{{ t('sidebar.dashboard') }}</span>
+          </button>
+
           <button 
             type="button"
             @click="currentView = 'oils'"
@@ -95,14 +102,7 @@ onUnmounted(() => {
             <span class="nav-text">{{ t('sidebar.oils') }}</span>
           </button>
           
-          <button 
-            type="button"
-            @click="currentView = 'dashboard'"
-            :class="['nav-link', currentView === 'dashboard' ? 'active' : '']"
-          >
-            <span class="nav-icon">📊</span> 
-            <span class="nav-text">{{ t('sidebar.dashboard') }}</span>
-          </button>
+     
 
           <button 
             type="button"
@@ -121,6 +121,7 @@ onUnmounted(() => {
             <span class="nav-icon">🏷️</span> 
             <span class="nav-text">{{ t('sidebar.categories') }}</span>
           </button>
+
         </nav>
       </div>
 
@@ -171,6 +172,15 @@ onUnmounted(() => {
         <div class="footer-nav-wrapper">
           <button 
             type="button"
+            @click="currentView = 'settings'"
+            :class="['nav-link', currentView === 'settings' ? 'active' : '']"
+          >
+            <span class="nav-icon">⚙️</span> 
+            <span class="nav-text">Settings</span>
+          </button>
+
+          <button 
+            type="button"
             @click="currentView = 'notifications'; hasUnreadNotifications = false"
             :class="['nav-link', 'notification-nav-item', currentView === 'notifications' ? 'active' : '']"
           >
@@ -203,6 +213,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Keeping your previous App.vue styles completely intact, style mappings unchanged! */
 .app-layout {
   --bg-sidebar: #1c1c1a;
   --bg-viewport: #121214;
@@ -223,7 +234,6 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-/* Sidebar Container layout */
 .sidebar {
   width: 260px;
   background-color: var(--bg-sidebar);
@@ -243,7 +253,6 @@ onUnmounted(() => {
   gap: 32px;
 }
 
-/* Branding block styling */
 .brand-container {
   padding: 0 8px;
 }
@@ -264,7 +273,6 @@ onUnmounted(() => {
   margin-top: 2px;
 }
 
-/* Navigation Links layout rules */
 .nav-stack {
   display: flex;
   flex-direction: column;
@@ -304,7 +312,6 @@ onUnmounted(() => {
   margin-top: 1px;
 }
 
-/* Footer layout configurations */
 .sidebar-footer {
   border-top: 1px solid var(--border-color);
   padding-top: 20px;
@@ -314,6 +321,9 @@ onUnmounted(() => {
 }
 
 .footer-nav-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   width: 100%;
 }
 
@@ -325,7 +335,6 @@ onUnmounted(() => {
   width: 100%;
 }
 
-/* User profile Row Layout */
 .user-profile-row {
   display: flex;
   align-items: center;
@@ -333,7 +342,6 @@ onUnmounted(() => {
   padding-left: 4px;
 }
 
-/* 🌐 DROPDOWN COMPONENT DESIGN MATRICES */
 .language-switcher-dropdown {
   width: 100%;
   display: flex;
@@ -388,7 +396,7 @@ onUnmounted(() => {
 
 .dropdown-menu-list {
   position: absolute;
-  bottom: calc(100% + 6px); /* Opens upwards to avoid hitting viewport limits */
+  bottom: calc(100% + 6px);
   left: 0;
   right: 0;
   background-color: #18181c;
@@ -422,10 +430,9 @@ onUnmounted(() => {
 
 .dropdown-item.active {
   background-color: var(--bg-item-active);
-  color: #34d399; /* Green accent matches active selections */
+  color: #34d399;
 }
 
-/* 🔴 RED DOT ALERT BADGE INDICATOR */
 .notification-nav-item {
   display: flex;
   justify-content: flex-start;
@@ -474,7 +481,6 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-/* Master content frame display layer */
 .viewport {
   flex: 1 1 0%;
   overflow-y: auto;
@@ -483,7 +489,6 @@ onUnmounted(() => {
   background-color: var(--bg-viewport);
 }
 
-/* Dropdown Animation Transitions */
 .dropdown-slide-enter-active,
 .dropdown-slide-leave-active {
   transition: opacity 0.15s ease, transform 0.15s ease;

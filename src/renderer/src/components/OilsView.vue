@@ -313,9 +313,14 @@ onActivated(() => { reloadData() })
                 <td>
                   <span class="multiplier-badge">×{{ p.priceMultiplier }}</span>
                 </td>
-                <td class="font-mono font-bold" :class="(p.stockMl || 0) < 30 ? 'text-danger' : 'text-success'">
-                  {{ p.stockMl ? p.stockMl.toFixed(1) : '0.0' }} ml
-                </td>
+             <td class="font-mono font-bold" >
+  <span>{{ p.stockMl ? p.stockMl.toFixed(1) : '0.0' }} ml</span>
+  
+  <!-- Low Stock Alert Label -->
+  <span v-if="(p.stockMl || 0) < 30" class="low-stock-chip">
+    {{ t('oils.lowStockAlert', 'Low') }}
+  </span>
+</td>
                 <td class="text-right actions-column">
                   <button type="button" class="btn-info-inline" @click="openDetails(p, $event)" title="Product Details">
                     ℹ️
@@ -667,7 +672,20 @@ onActivated(() => { reloadData() })
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(10px); }
 .popup-fade-enter-active, .popup-fade-leave-active { transition: opacity 0.2s ease; }
 .popup-fade-enter-from, .popup-fade-leave-to { opacity: 0; }
-
+.low-stock-chip {
+  display: inline-block;
+  background-color: var(--color-danger-dim);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
 @media (max-width: 640px) {
   .toolbar-card { flex-direction: column; align-items: stretch; gap: 12px; }
   .filter-controls-group { flex-direction: column; align-items: stretch; gap: 12px; }

@@ -7,7 +7,7 @@ import OilsView from './components/OilsView.vue'
 import GlasswareView from './components/GlasswareView.vue'
 import CategoryView from './components/CategoriesView.vue'
 import NotificationsView from './components/NotificationsView.vue'
-import SettingsView from './components/SettingsView.vue' // ⚙️ Import Settings component
+import SettingsView from './components/SettingsView.vue'
 
 const { t, locale } = useI18n()
 
@@ -23,7 +23,7 @@ const views = {
   dashboard: DashboardView,
   categories: CategoryView,
   notifications: NotificationsView,
-  settings: SettingsView // ⚙️ Map configuration settings route
+  settings: SettingsView
 }
 
 const switchLanguage = (lang) => {
@@ -69,9 +69,15 @@ onUnmounted(() => {
     
     <aside class="sidebar">
       <div class="sidebar-top">
+        <!-- Integrated Venezia Parfum Brand Identity with Rounded Styling -->
         <div class="brand-container">
-          <h2 class="brand-title">{{ t('sidebar.brand') }}</h2>
-          <span class="brand-version">{{ t('sidebar.version') }}</span>
+          <div class="brand-logo-wrapper">
+            <img src="./assets/logo.png" alt="Venezia Parfum Logo" class="brand-logo-img" />
+          </div>
+          <div class="brand-text-block">
+            <h2 class="brand-title">Venezia Parfum</h2>
+            <span class="brand-version">{{ t('sidebar.version') }}</span>
+          </div>
         </div>
 
         <nav class="nav-stack">
@@ -84,7 +90,7 @@ onUnmounted(() => {
             <span class="nav-text">{{ t('sidebar.pos') }}</span>
           </button>
 
-               <button 
+          <button 
             type="button"
             @click="currentView = 'dashboard'"
             :class="['nav-link', currentView === 'dashboard' ? 'active' : '']"
@@ -101,8 +107,6 @@ onUnmounted(() => {
             <span class="nav-icon">🛢️</span> 
             <span class="nav-text">{{ t('sidebar.oils') }}</span>
           </button>
-          
-     
 
           <button 
             type="button"
@@ -121,7 +125,6 @@ onUnmounted(() => {
             <span class="nav-icon">🏷️</span> 
             <span class="nav-text">{{ t('sidebar.categories') }}</span>
           </button>
-
         </nav>
       </div>
 
@@ -213,7 +216,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Keeping your previous App.vue styles completely intact, style mappings unchanged! */
 .app-layout {
   --bg-sidebar: #1c1c1a;
   --bg-viewport: #121214;
@@ -250,17 +252,47 @@ onUnmounted(() => {
 .sidebar-top {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
 }
 
+/* Updated Brand Logo Typography Matrix Styles with Rounded Modifiers */
 .brand-container {
-  padding: 0 8px;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+.brand-logo-wrapper {
+  width: 100%;
+  max-width: 110px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 12px; /* Smooth rounded frame for the logo */
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  background-color: rgba(255, 255, 255, 0.03); /* Soft subtle layer */
+}
+.brand-logo-img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px; /* Clips the inner image matrix edges beautifully */
+}
+.brand-text-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
 }
 .brand-title {
   margin: 0;
-  font-size: 0.85rem;
-  font-weight: 900;
-  letter-spacing: 0.15em;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
   color: var(--text-white);
   text-transform: uppercase;
 }
@@ -270,7 +302,6 @@ onUnmounted(() => {
   color: var(--text-muted);
   letter-spacing: 0.05em;
   display: inline-block;
-  margin-top: 2px;
 }
 
 .nav-stack {

@@ -225,8 +225,13 @@ onActivated(() => { reloadData() })
                 <td class="text-muted">{{ t('glassware.formRatioValue') }}</td>
                 <td>{{ b.bottleCost }} DA</td>
                 <td class="font-mono font-bold text-accent">{{ b.baseRetailPrice }} DA</td>
-                <td class="font-mono" :class="b.stock <= 0 ? 'text-danger' : 'text-success'">{{ b.stock ?? 0 }}</td>
-                <td class="text-right actions-column">
+<td class="font-mono" :class="b.stock <= 0 ? 'text-danger' : 'text-success'">
+  <span>{{ b.stock ?? 0 }}</span>
+  <!-- Low Stock Red Chip -->
+  <span v-if="(b.stock ?? 0) < 5" class="low-stock-chip">
+    {{ t('glassware.lowStockAlert', 'Low') }}
+  </span>
+</td>                <td class="text-right actions-column">
                   <button type="button" class="action-btn edit" @click="handleOpenEdit(b)">{{ t('common.edit') }}</button>
                   <button type="button" class="action-btn delete" @click="handleDelete(b.id, b.name)">{{ t('common.delete') }}</button>
                 </td>
@@ -335,7 +340,20 @@ onActivated(() => { reloadData() })
 
 .toast-alert { position: fixed; bottom: 24px; right: 24px; background-color: #14532d; border: 1px solid #166534; color: #bbf7d0; padding: 12px 20px; font-size: 0.8rem; font-weight: 600; border-radius: 8px; display: flex; align-items: center; gap: 8px; z-index: 2000; }
 .alert-icon { background-color: #16a34a; color: white; border-radius: 50%; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.65rem; }
-
+.low-stock-chip {
+  display: inline-block;
+  background-color: rgba(244, 63, 94, 0.15);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
 @media (max-width: 820px) {
   .toolbar-card { flex-direction: column; align-items: stretch; gap: 16px; }
   .filters-group { flex-direction: column; align-items: stretch; gap: 12px; }

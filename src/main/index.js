@@ -24,7 +24,6 @@ function createWindow() {
       sandbox: false
     }
   })
-  mainWindow.webContents.openDevTools()
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()

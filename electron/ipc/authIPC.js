@@ -1,7 +1,8 @@
 // src/main/ipc/authIPC.js
 import { ipcMain } from 'electron'
-import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import pkg from '@prisma/client';
+const { PrismaClient } = pkg;
 
 const prisma = new PrismaClient()
 

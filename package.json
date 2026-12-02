@@ -1,5 +1,5 @@
 {
-  "name": "my-store-tracker",
+  "name": "Venezia_Parfum_Tracker",
   "version": "1.0.0",
   "type": "module",
   "description": "An Electron application with Vue",
@@ -45,5 +45,37 @@
     "vite": "^7.2.6",
     "vue": "^3.5.25",
     "vue-eslint-parser": "^10.2.0"
+  },
+ "build": {
+  "appId": "com.veneziaparfum.storetracker",
+  "productName": "Venezia Parfum Tracker",
+  "files": [
+    "out/**/*",
+    "resources/**/*"
+  ],
+  "extraResources": [
+    "node_modules/.prisma/**/*",
+    "node_modules/@prisma/client/**/*"
+  ],
+  "asarUnpack": [
+    "**/node_modules/.prisma/client/*.node",
+    "**/node_modules/@prisma/client/runtime/*.node"
+  ],
+  "win": {
+    "icon": "resources/icon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Venezia Parfum Tracker"
   }
+}
 }

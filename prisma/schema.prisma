@@ -6,9 +6,9 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows", "darwin"] 
 }
-
 // 0. Product Categories (Summer, Men, Women, etc.)
 model Category {
   id        Int       @id @default(autoincrement())

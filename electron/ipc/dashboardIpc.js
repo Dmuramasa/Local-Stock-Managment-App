@@ -6,7 +6,6 @@ import prisma from '../database/client.js'
  * Registers all Dashboard and Analytics IPC handlers.
  */
 export function setupDashboardIPCs() {
-  
   // 1. Core Metrics Summary Channel
   ipcMain.removeHandler && ipcMain.removeHandler('get-dashboard-summary')
   ipcMain.handle('get-dashboard-summary', async () => {

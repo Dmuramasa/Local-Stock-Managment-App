@@ -1,13 +1,13 @@
 // src/main/ipc/authIPC.js
 import { ipcMain } from 'electron'
 import bcrypt from 'bcryptjs'
-import pkg from '@prisma/client';
-const { PrismaClient } = pkg;
+import pkg from '@prisma/client'
+const { PrismaClient } = pkg
 
 const prisma = new PrismaClient()
 
 /**
- * Silent boot function: seeds the database with default 
+ * Silent boot function: seeds the database with default
  * credentials (admin / admin123) if it is entirely blank.
  */
 async function ensureDefaultUser() {
@@ -16,7 +16,7 @@ async function ensureDefaultUser() {
     if (userCount === 0) {
       console.log('Database empty. Seeding default credentials: admin / admin123')
       const defaultPasswordHash = await bcrypt.hash('admin123', 10)
-      
+
       await prisma.user.create({
         data: {
           username: 'admin',
@@ -30,7 +30,6 @@ async function ensureDefaultUser() {
 }
 
 export function registerAuthHandlers() {
-  
   // 1. LOGIN HANDLER (Checks & seeds defaults automatically before checking input)
   ipcMain.handle('auth:login', async (event, { username, password }) => {
     try {
@@ -72,7 +71,7 @@ export function registerAuthHandlers() {
       }
 
       const updateData = {}
-      
+
       // If a new username is given, append it
       if (newUsername && newUsername.trim() !== '') {
         updateData.username = newUsername.trim()

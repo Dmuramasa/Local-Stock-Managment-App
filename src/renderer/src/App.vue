@@ -1,20 +1,57 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-import PosView from './components/PosView.vue'
-import DashboardView from './components/DashboardView.vue'
-import OilsView from './components/OilsView.vue'
-import GlasswareView from './components/GlasswareView.vue'
-import CategoryView from './components/CategoriesView.vue'
-import NotificationsView from './components/NotificationsView.vue'
-import SettingsView from './components/SettingsView.vue'
+import { ref, onMounted, onUnmounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-const { t, locale } = useI18n()
+import PosView from './components/PosView.vue';
+import DashboardView from './components/DashboardView.vue';
+import OilsView from './components/OilsView.vue';
+import GlasswareView from './components/GlasswareView.vue';
+import CategoryView from './components/CategoriesView.vue';
+import NotificationsView from './components/NotificationsView.vue';
+import SettingsView from './components/SettingsView.vue';
 
-const currentView = ref('pos')
-const hasUnreadNotifications = ref(false)
-const isLangDropdownOpen = ref(false)
-let pollingInterval = null
+import {
+  ShoppingCart,
+  LayoutDashboard,
+  Droplets,
+  FlaskConical,
+  Tags,
+  Bell,
+  Settings,
+  Globe,
+  ChevronDown,
+  Check,
+  Sun,
+  Moon,
+} from 'lucide-vue-next';
+
+const { t, locale } = useI18n();
+
+const THEME_STORAGE_KEY = 'app-theme';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+const theme = ref(
+  savedTheme === 'light' || savedTheme === 'dark'
+    ? savedTheme
+    : systemTheme.matches
+      ? 'dark'
+      : 'light'
+);
+
+const applyTheme = (nextTheme) => {
+  theme.value = nextTheme;
+  document.documentElement.dataset.theme = nextTheme;
+  document.documentElement.style.colorScheme = nextTheme;
+  window.dispatchEvent(new Event('app-theme-changed'));
+};
+
+applyTheme(theme.value);
+
+const currentView = ref('pos');
+const hasUnreadNotifications = ref(false);
+const isLangDropdownOpen = ref(false);
+
+let pollingInterval = null;
 
 const views = {
   pos: PosView,
@@ -23,171 +60,246 @@ const views = {
   dashboard: DashboardView,
   categories: CategoryView,
   notifications: NotificationsView,
-  settings: SettingsView
-}
+  settings: SettingsView,
+};
+
+const openNotifications = () => {
+  currentView.value = 'notifications';
+  hasUnreadNotifications.value = false;
+};
 
 const switchLanguage = (lang) => {
-  locale.value = lang
-  isLangDropdownOpen.value = false
-}
+  locale.value = lang;
+  isLangDropdownOpen.value = false;
+};
+
+const toggleTheme = () => {
+  const nextTheme = theme.value === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+  applyTheme(nextTheme);
+};
 
 const toggleLangDropdown = () => {
-  isLangDropdownOpen.value = !isLangDropdownOpen.value
-}
+  isLangDropdownOpen.value = !isLangDropdownOpen.value;
+};
 
 const closeDropdownOnOuterClick = (e) => {
   if (!e.target.closest('.language-switcher-dropdown')) {
-    isLangDropdownOpen.value = false
+    isLangDropdownOpen.value = false;
   }
-}
+};
 
 const checkNotifications = async () => {
   try {
-    const response = await window.api.getNotifications(false)
+    const response = await window.api.getNotifications(false);
+
     if (response.success) {
-      hasUnreadNotifications.value = response.data.length > 0
+      hasUnreadNotifications.value = response.data.length > 0;
     }
   } catch (error) {
-    console.error('Error fetching notification status badge:', error)
+    console.error('Error fetching notification status badge:', error);
   }
-}
+};
 
 onMounted(() => {
-  checkNotifications()
-  window.addEventListener('click', closeDropdownOnOuterClick)
-  pollingInterval = setInterval(checkNotifications, 10000)
-})
+  checkNotifications();
+
+  window.addEventListener('click', closeDropdownOnOuterClick);
+  systemTheme.addEventListener('change', handleSystemThemeChange);
+
+  pollingInterval = setInterval(checkNotifications, 10000);
+});
+
+const handleSystemThemeChange = (event) => {
+  if (!localStorage.getItem(THEME_STORAGE_KEY)) {
+    applyTheme(event.matches ? 'dark' : 'light');
+  }
+};
 
 onUnmounted(() => {
-  window.removeEventListener('click', closeDropdownOnOuterClick)
-  if (pollingInterval) clearInterval(pollingInterval)
-})
+  window.removeEventListener('click', closeDropdownOnOuterClick);
+  systemTheme.removeEventListener('change', handleSystemThemeChange);
+
+  if (pollingInterval) {
+    clearInterval(pollingInterval);
+  }
+});
 </script>
 
 <template>
-  <div class="app-layout">
-    
+  <div
+    class="app-layout"
+    :class="{ 'pos-screen-layout': currentView === 'pos' }"
+  >
     <aside class="sidebar">
       <div class="sidebar-top">
-        <!-- Integrated Venezia Parfum Brand Identity with Rounded Styling -->
         <div class="brand-container">
           <div class="brand-logo-wrapper">
-            <img src="./assets/logo.png" alt="Venezia Parfum Logo" class="brand-logo-img" />
+            <img
+              src="./assets/logo.png"
+              alt="Venezia Parfum Logo"
+              class="brand-logo-img"
+            />
           </div>
+
           <div class="brand-text-block">
             <h2 class="brand-title">Venezia Parfum</h2>
-            <span class="brand-version">{{ t('sidebar.version') }}</span>
+            <span class="brand-version">
+              {{ t('sidebar.version') }}
+            </span>
           </div>
         </div>
 
         <nav class="nav-stack">
-          <button 
+          <button
             type="button"
-            @click="currentView = 'pos'"
             :class="['nav-link', currentView === 'pos' ? 'active' : '']"
+            @click="currentView = 'pos'"
           >
-            <span class="nav-icon">🧪</span> 
+            <ShoppingCart :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">{{ t('sidebar.pos') }}</span>
           </button>
 
-          <button 
+          <button
             type="button"
-            @click="currentView = 'dashboard'"
             :class="['nav-link', currentView === 'dashboard' ? 'active' : '']"
+            @click="currentView = 'dashboard'"
           >
-            <span class="nav-icon">📊</span> 
+            <LayoutDashboard :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">{{ t('sidebar.dashboard') }}</span>
           </button>
 
-          <button 
+          <button
             type="button"
-            @click="currentView = 'oils'"
             :class="['nav-link', currentView === 'oils' ? 'active' : '']"
+            @click="currentView = 'oils'"
           >
-            <span class="nav-icon">🛢️</span> 
+            <Droplets :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">{{ t('sidebar.oils') }}</span>
           </button>
 
-          <button 
+          <button
             type="button"
-            @click="currentView = 'glassware'"
             :class="['nav-link', currentView === 'glassware' ? 'active' : '']"
+            @click="currentView = 'glassware'"
           >
-            <span class="nav-icon">🍾</span> 
+            <FlaskConical :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">{{ t('sidebar.glassware') }}</span>
           </button>
-          
-          <button 
+
+          <button
             type="button"
-            @click="currentView = 'categories'"
             :class="['nav-link', currentView === 'categories' ? 'active' : '']"
+            @click="currentView = 'categories'"
           >
-            <span class="nav-icon">🏷️</span> 
+            <Tags :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">{{ t('sidebar.categories') }}</span>
           </button>
         </nav>
       </div>
 
       <footer class="sidebar-footer">
-        
+        <!-- Language Switcher -->
         <div class="language-switcher-dropdown">
-          <span class="language-label">{{ t('sidebar.language') }}</span>
+          <span class="language-label">
+            {{ t('sidebar.language') }}
+          </span>
+
           <div class="dropdown-container">
-            <button 
-              type="button" 
-              class="dropdown-trigger" 
+            <button
+              type="button"
+              class="dropdown-trigger"
               @click.stop="toggleLangDropdown"
             >
               <span class="lang-text-active">
-                🌐 {{ locale === 'en' ? 'English' : locale === 'fr' ? 'Français' : 'العربية' }}
+                <Globe :size="16" :stroke-width="1.8" />
+                {{
+                  locale === 'en'
+                    ? 'English'
+                    : locale === 'fr'
+                      ? 'Français'
+                      : 'العربية'
+                }}
               </span>
-              <span class="arrow-indicator" :class="{ 'rotated': isLangDropdownOpen }">▾</span>
+
+              <ChevronDown
+                :size="16"
+                :stroke-width="1.8"
+                class="arrow-indicator"
+                :class="{ rotated: isLangDropdownOpen }"
+              />
             </button>
-            
+
             <transition name="dropdown-slide">
               <div v-if="isLangDropdownOpen" class="dropdown-menu-list">
-                <button 
-                  type="button" 
-                  :class="['dropdown-item', locale === 'en' ? 'active' : '']" 
+                <button
+                  type="button"
+                  :class="['dropdown-item', locale === 'en' ? 'active' : '']"
                   @click="switchLanguage('en')"
                 >
-                  🇺🇸 English
+                  <span>English</span>
+                  <Check v-if="locale === 'en'" :size="15" />
                 </button>
-                <button 
-                  type="button" 
-                  :class="['dropdown-item', locale === 'fr' ? 'active' : '']" 
+
+                <button
+                  type="button"
+                  :class="['dropdown-item', locale === 'fr' ? 'active' : '']"
                   @click="switchLanguage('fr')"
                 >
-                  🇫🇷 Français
+                  <span>Français</span>
+                  <Check v-if="locale === 'fr'" :size="15" />
                 </button>
-                <button 
-                  type="button" 
-                  :class="['dropdown-item', locale === 'ar' ? 'active' : '']" 
+
+                <button
+                  type="button"
+                  :class="['dropdown-item', locale === 'ar' ? 'active' : '']"
                   @click="switchLanguage('ar')"
                 >
-                  🇩🇿 العربية
+                  <span>العربية</span>
+                  <Check v-if="locale === 'ar'" :size="15" />
                 </button>
               </div>
             </transition>
           </div>
         </div>
 
+        <button
+          type="button"
+          class="theme-toggle"
+          :aria-label="
+            theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+          "
+          :title="
+            theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+          "
+          @click="toggleTheme"
+        >
+          <Sun v-if="theme === 'dark'" :size="17" :stroke-width="1.8" />
+          <Moon v-else :size="17" :stroke-width="1.8" />
+          <span>{{ theme === 'dark' ? 'Light theme' : 'Dark theme' }}</span>
+        </button>
+
+        <!-- Footer Navigation -->
         <div class="footer-nav-wrapper">
-          <button 
+          <button
             type="button"
-            @click="currentView = 'settings'"
             :class="['nav-link', currentView === 'settings' ? 'active' : '']"
+            @click="currentView = 'settings'"
           >
-            <span class="nav-icon">⚙️</span> 
+            <Settings :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">Settings</span>
           </button>
 
-          <button 
+          <button
             type="button"
-            @click="currentView = 'notifications'; hasUnreadNotifications = false"
-            :class="['nav-link', 'notification-nav-item', currentView === 'notifications' ? 'active' : '']"
+            :class="[
+              'nav-link',
+              'notification-nav-item',
+              currentView === 'notifications' ? 'active' : '',
+            ]"
+            @click="openNotifications"
           >
-            <span class="nav-icon">🔔</span> 
+            <Bell :size="19" :stroke-width="1.8" class="nav-icon" />
             <span class="nav-text">Notifications</span>
             <span v-if="hasUnreadNotifications" class="red-alert-dot"></span>
           </button>
@@ -195,14 +307,20 @@ onUnmounted(() => {
 
         <hr class="footer-divider" />
 
+        <!-- User Profile -->
         <div class="user-profile-row">
           <div class="avatar">A</div>
+
           <div class="profile-info">
-            <p class="profile-name">{{ t('sidebar.admin') }}</p>
-            <span class="profile-role">{{ t('sidebar.cashier') }}</span>
+            <p class="profile-name">
+              {{ t('sidebar.admin') }}
+            </p>
+
+            <span class="profile-role">
+              {{ t('sidebar.cashier') }}
+            </span>
           </div>
         </div>
-
       </footer>
     </aside>
 
@@ -211,7 +329,6 @@ onUnmounted(() => {
         <component :is="views[currentView] || PosView" />
       </KeepAlive>
     </main>
-
   </div>
 </template>
 
@@ -228,16 +345,26 @@ onUnmounted(() => {
   --radius-md: 8px;
 
   display: flex;
-  height: 100vh;
-  width: 100vw;
+  min-height: 100vh;
+  width: 100%;
   background-color: var(--bg-viewport);
   color: var(--text-light);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  overflow: hidden;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  overflow: visible;
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
   width: 260px;
+  height: 100vh;
+  align-self: flex-start;
   background-color: var(--bg-sidebar);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -247,6 +374,7 @@ onUnmounted(() => {
   user-select: none;
   box-sizing: border-box;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .sidebar-top {
@@ -255,7 +383,6 @@ onUnmounted(() => {
   gap: 28px;
 }
 
-/* Updated Brand Logo Typography Matrix Styles with Rounded Modifiers */
 .brand-container {
   padding: 4px 8px;
   display: flex;
@@ -264,6 +391,7 @@ onUnmounted(() => {
   text-align: center;
   gap: 12px;
 }
+
 .brand-logo-wrapper {
   width: 100%;
   max-width: 110px;
@@ -271,23 +399,26 @@ onUnmounted(() => {
   justify-content: center;
   align-items: center;
   overflow: hidden;
-  border-radius: 12px; /* Smooth rounded frame for the logo */
+  border-radius: 12px;
   border: 1px solid var(--border-color);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  background-color: rgba(255, 255, 255, 0.03); /* Soft subtle layer */
+  background-color: rgba(255, 255, 255, 0.03);
 }
+
 .brand-logo-img {
   width: 100%;
   height: auto;
   object-fit: contain;
-  border-radius: 12px; /* Clips the inner image matrix edges beautifully */
+  border-radius: 12px;
 }
+
 .brand-text-block {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
 }
+
 .brand-title {
   margin: 0;
   font-size: 0.9rem;
@@ -296,6 +427,7 @@ onUnmounted(() => {
   color: var(--text-white);
   text-transform: uppercase;
 }
+
 .brand-version {
   font-size: 0.65rem;
   font-weight: 700;
@@ -309,6 +441,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
 }
+
 .nav-link {
   position: relative;
   width: 100%;
@@ -327,18 +460,22 @@ onUnmounted(() => {
   cursor: pointer;
   transition: all 0.15s ease;
 }
+
 .nav-link:hover {
   color: var(--text-light);
   background-color: var(--bg-item-hover);
 }
+
 .nav-link.active {
   background-color: var(--bg-item-active);
   color: var(--text-white);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
+
 .nav-icon {
-  font-size: 1.05rem;
+  flex-shrink: 0;
 }
+
 .nav-text {
   margin-top: 1px;
 }
@@ -389,6 +526,29 @@ onUnmounted(() => {
   letter-spacing: 0.08em;
 }
 
+.theme-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-item-hover);
+  color: var(--text-light);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.theme-toggle:hover {
+  background-color: var(--bg-item-active);
+  border-color: #3d3d39;
+}
+
 .dropdown-container {
   position: relative;
   width: 100%;
@@ -410,15 +570,20 @@ onUnmounted(() => {
   transition: background-color 0.15s;
 }
 
+.lang-text-active {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .dropdown-trigger:hover {
   background-color: var(--bg-item-active);
   border-color: #3d3d39;
 }
 
 .arrow-indicator {
-  font-size: 0.7rem;
-  transition: transform 0.2s ease;
   color: var(--text-muted);
+  transition: transform 0.2s ease;
 }
 
 .arrow-indicator.rotated {
@@ -452,6 +617,9 @@ onUnmounted(() => {
   text-align: left;
   cursor: pointer;
   transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .dropdown-item:hover {
@@ -469,16 +637,18 @@ onUnmounted(() => {
   justify-content: flex-start;
   align-items: center;
 }
+
 .red-alert-dot {
   position: absolute;
   right: 14px;
   top: calc(50% - 4px);
   width: 8px;
   height: 8px;
-  background-color: #ef4444; 
+  background-color: #ef4444;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--bg-sidebar);
 }
+
 .nav-link.active .red-alert-dot {
   box-shadow: 0 0 0 2px var(--bg-item-active);
 }
@@ -496,16 +666,19 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--text-white);
 }
+
 .profile-info {
   display: flex;
   flex-direction: column;
 }
+
 .profile-name {
   margin: 0;
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-white);
 }
+
 .profile-role {
   font-size: 0.65rem;
   color: var(--text-muted);
@@ -514,16 +687,55 @@ onUnmounted(() => {
 
 .viewport {
   flex: 1 1 0%;
-  overflow-y: auto;
-  height: 100%;
-  width: 100%;
+  min-width: 0;
+  overflow: visible;
+  height: auto;
+  width: auto;
   background-color: var(--bg-viewport);
+}
+
+.app-layout.pos-screen-layout {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-layout.pos-screen-layout .sidebar {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-layout.pos-screen-layout .viewport {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .app-layout.pos-screen-layout {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .app-layout.pos-screen-layout .sidebar,
+  .app-layout.pos-screen-layout .viewport {
+    height: auto;
+  }
+
+  .app-layout.pos-screen-layout .viewport {
+    min-height: 100vh;
+    overflow: visible;
+  }
 }
 
 .dropdown-slide-enter-active,
 .dropdown-slide-leave-active {
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
+
 .dropdown-slide-enter-from,
 .dropdown-slide-leave-to {
   opacity: 0;

@@ -25,16 +25,19 @@ Built with Electron, Vue 3, Prisma, and SQLite, the app combines a polished desk
 ## Core Features
 
 ### Sales and checkout
+
 - Create and finalize sales from the POS view
 - Track item quantities, unit prices, and free/fidelity items
 - Restore stock correctly when a sale is voided
 
 ### Inventory management
+
 - Manage oil concentrates with stock volume and pricing tiers
 - Manage bottle and glassware options with capacity, pricing, and stock quantity
 - Keep product and bottle data synchronized with the sales workflow
 
 ### Reporting and dashboard
+
 - View daily revenue and net profit
 - Review sales history and transaction details
 - Compare products and track performance trends
@@ -72,6 +75,14 @@ If you need a fresh local database during development:
 ```bash
 npx prisma db push --force-reset
 ```
+
+Generate sample inventory, sales, and low-stock notifications:
+
+```bash
+npm run seed:mock
+```
+
+The script uses the project's `dev.db` by default and can be pointed at another SQLite database with `MOCK_DATABASE_URL`. It can be run repeatedly without duplicating its sample records.
 
 ## Run the App
 

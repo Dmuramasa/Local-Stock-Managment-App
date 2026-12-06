@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onActivated , onBeforeUnmount } from 'vue'
+import { ref, computed, onActivated, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Line } from 'vue-chartjs'
 import {
@@ -13,6 +13,7 @@ import {
   Legend,
   Filler
 } from 'chart.js'
+import { Search } from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -42,6 +43,11 @@ const timeGranularity = ref('day')
 const isDropdownOpen = ref(false)
 const dropdownSearchQuery = ref('')
 const dropdownRef = ref(null)
+const isLightTheme = ref(document.documentElement.dataset.theme === 'light')
+
+const syncTheme = () => {
+  isLightTheme.value = document.documentElement.dataset.theme === 'light'
+}
 
 const internalSelectedProduct = computed({
   get: () => props.selectedProduct,
@@ -51,7 +57,7 @@ const internalSelectedProduct = computed({
 // Compute currently active selection text to display in the button trigger field
 const selectedProductLabel = computed(() => {
   if (internalSelectedProduct.value === 'all') return t('dashboard.allCombinedSales')
-  const found = props.products.find(p => String(p.id) === String(internalSelectedProduct.value))
+  const found = props.products.find((p) => String(p.id) === String(internalSelectedProduct.value))
   return found ? t('dashboard.onlyProduct', { name: found.name }) : t('dashboard.allCombinedSales')
 })
 
@@ -59,7 +65,7 @@ const selectedProductLabel = computed(() => {
 const filteredDropdownProducts = computed(() => {
   const query = dropdownSearchQuery.value.toLowerCase().trim()
   if (!query) return props.products
-  return props.products.filter(p => p.name.toLowerCase().includes(query))
+  return props.products.filter((p) => p.name.toLowerCase().includes(query))
 })
 
 const selectProductOption = (val) => {
@@ -77,25 +83,30 @@ const handleClickOutside = (e) => {
 }
 
 onActivated(() => {
+  syncTheme()
   window.addEventListener('click', handleClickOutside)
+  window.addEventListener('app-theme-changed', syncTheme)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('click', handleClickOutside)
+  window.removeEventListener('app-theme-changed', syncTheme)
 })
 
 // Core Processing Pipeline: Filter, Group, and Aggregate sales data
 const chartData = computed(() => {
   // 1. Filter sales by product selection
-  const targetSales = props.sales.filter(sale => {
+  const targetSales = props.sales.filter((sale) => {
     if (internalSelectedProduct.value === 'all') return true
-    return sale.items?.some(item => String(item.product?.id) === String(internalSelectedProduct.value))
+    return sale.items?.some(
+      (item) => String(item.product?.id) === String(internalSelectedProduct.value)
+    )
   })
 
   // 2. Group revenues by sub-intervals based on granularity selection
   const aggregations = {}
 
-  targetSales.forEach(sale => {
+  targetSales.forEach((sale) => {
     const dateObj = new Date(sale.createdAt)
     let displayLabel = ''
     let sortKey = ''
@@ -107,17 +118,15 @@ const chartData = computed(() => {
         dateObj.getMonth() !== today.getMonth() ||
         dateObj.getFullYear() !== today.getFullYear()
       ) {
-        return 
+        return
       }
-      
+
       const hour = String(dateObj.getHours()).padStart(2, '0')
       displayLabel = `${hour}:00`
-      sortKey = hour 
-      
+      sortKey = hour
     } else if (timeGranularity.value === 'month') {
       displayLabel = dateObj.toLocaleDateString([], { month: 'short', day: '2-digit' })
       sortKey = dateObj.toISOString().split('T')[0]
-      
     } else if (timeGranularity.value === 'year') {
       displayLabel = dateObj.toLocaleDateString([], { month: 'short', year: 'numeric' })
       const monthStr = String(dateObj.getMonth() + 1).padStart(2, '0')
@@ -135,9 +144,9 @@ const chartData = computed(() => {
 
   // 3. Sort keys chronologically so timelines read correctly from left to right
   const sortedSortKeys = Object.keys(aggregations).sort()
-  
-  const displayLabels = sortedSortKeys.map(key => aggregations[key].label)
-  const dataPoints = sortedSortKeys.map(key => aggregations[key].revenue)
+
+  const displayLabels = sortedSortKeys.map((key) => aggregations[key].label)
+  const dataPoints = sortedSortKeys.map((key) => aggregations[key].revenue)
 
   return {
     labels: displayLabels,
@@ -157,32 +166,37 @@ const chartData = computed(() => {
   }
 })
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: '#1e1e24',
-      titleColor: '#8e8e9b',
-      bodyColor: '#fff',
-      borderColor: '#2d2d34',
-      borderWidth: 1,
-      padding: 10
-    }
-  },
-  scales: {
-    x: { 
-      grid: { color: '#2d2d34', drawTicks: false }, 
-      ticks: { color: '#8e8e9b', maxRotation: 45, minRotation: 0 } 
+const chartOptions = computed(() => {
+  const textColor = isLightTheme.value ? '#64748b' : '#8e8e9b'
+  const gridColor = isLightTheme.value ? '#e2e8f0' : '#2d2d34'
+
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: isLightTheme.value ? '#ffffff' : '#1e1e24',
+        titleColor: textColor,
+        bodyColor: isLightTheme.value ? '#1f2937' : '#fff',
+        borderColor: gridColor,
+        borderWidth: 1,
+        padding: 10
+      }
     },
-    y: { 
-      grid: { color: '#2d2d34' }, 
-      ticks: { color: '#8e8e9b' },
-      beginAtZero: true
+    scales: {
+      x: {
+        grid: { color: gridColor, drawTicks: false },
+        ticks: { color: textColor, maxRotation: 45, minRotation: 0 }
+      },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: textColor },
+        beginAtZero: true
+      }
     }
   }
-}
+})
 </script>
 
 <template>
@@ -190,25 +204,25 @@ const chartOptions = {
     <div class="chart-header">
       <div class="title-and-tabs">
         <h4 class="chart-title">{{ t('dashboard.timelineTitle') }}</h4>
-        
+
         <div class="granularity-toggle">
-          <button 
-            type="button" 
-            :class="{ active: timeGranularity === 'day' }" 
+          <button
+            type="button"
+            :class="{ active: timeGranularity === 'day' }"
             @click="timeGranularity = 'day'"
           >
             {{ t('dashboard.dayGranularity') }}
           </button>
-          <button 
-            type="button" 
-            :class="{ active: timeGranularity === 'month' }" 
+          <button
+            type="button"
+            :class="{ active: timeGranularity === 'month' }"
             @click="timeGranularity = 'month'"
           >
             {{ t('dashboard.monthGranularity') }}
           </button>
-          <button 
-            type="button" 
-            :class="{ active: timeGranularity === 'year' }" 
+          <button
+            type="button"
+            :class="{ active: timeGranularity === 'year' }"
             @click="timeGranularity = 'year'"
           >
             {{ t('dashboard.yearGranularity') }}
@@ -217,9 +231,9 @@ const chartOptions = {
       </div>
 
       <div class="searchable-dropdown" ref="dropdownRef">
-        <button 
-          type="button" 
-          class="dropdown-trigger-btn" 
+        <button
+          type="button"
+          class="dropdown-trigger-btn"
           @click="isDropdownOpen = !isDropdownOpen"
         >
           <span>{{ selectedProductLabel }}</span>
@@ -228,27 +242,29 @@ const chartOptions = {
 
         <div v-if="isDropdownOpen" class="dropdown-popover-menu">
           <div class="dropdown-search-wrapper">
-            <input 
-              type="text" 
-              v-model="dropdownSearchQuery" 
-              class="dropdown-search-field" 
-              :placeholder="t('dashboard.filterProductsPlaceholder')" 
+            <Search :size="15" class="dropdown-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              v-model="dropdownSearchQuery"
+              class="dropdown-search-field"
+              :placeholder="t('dashboard.filterProductsPlaceholder')"
+              :aria-label="t('dashboard.filterProductsPlaceholder')"
               @click.stop
             />
           </div>
-          
+
           <div class="dropdown-options-viewport">
-            <div 
-              class="dropdown-option-item" 
+            <div
+              class="dropdown-option-item"
               :class="{ 'option-active': internalSelectedProduct === 'all' }"
               @click="selectProductOption('all')"
             >
               {{ t('dashboard.allCombinedSales') }}
             </div>
-            
-            <div 
-              v-for="p in filteredDropdownProducts" 
-              :key="p.id" 
+
+            <div
+              v-for="p in filteredDropdownProducts"
+              :key="p.id"
               class="dropdown-option-item"
               :class="{ 'option-active': String(internalSelectedProduct) === String(p.id) }"
               @click="selectProductOption(p.id)"
@@ -256,14 +272,17 @@ const chartOptions = {
               {{ t('dashboard.onlyProduct', { name: p.name }) }}
             </div>
 
-            <div v-if="filteredDropdownProducts.length === 0 && dropdownSearchQuery" class="dropdown-empty-state">
+            <div
+              v-if="filteredDropdownProducts.length === 0 && dropdownSearchQuery"
+              class="dropdown-empty-state"
+            >
               {{ t('dashboard.noMatchingProducts') }}
             </div>
           </div>
         </div>
       </div>
     </div>
-    
+
     <div class="chart-wrapper">
       <p v-if="sales.length === 0" class="empty-notice">
         {{ t('dashboard.noTimelineRecords') }}
@@ -283,10 +302,10 @@ const chartOptions = {
   flex-direction: column;
   height: 290px;
 }
-.chart-header { 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 20px;
   gap: 12px;
 }
@@ -295,7 +314,14 @@ const chartOptions = {
   flex-direction: column;
   gap: 8px;
 }
-.chart-title { margin: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #8e8e9b; letter-spacing: 0.05em; }
+.chart-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #8e8e9b;
+  letter-spacing: 0.05em;
+}
 
 /* Segmented Control Styles */
 .granularity-toggle {
@@ -365,21 +391,38 @@ const chartOptions = {
   max-height: 240px;
 }
 .dropdown-search-wrapper {
-  padding: 6px;
+  position: relative;
+  padding: 8px;
   border-bottom: 1px solid #2d2d34;
+}
+.dropdown-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  color: #8e8e9b;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 .dropdown-search-field {
   width: 100%;
+  box-sizing: border-box;
   background-color: #141416;
   border: 1px solid #2d2d34;
   color: #fff;
-  padding: 6px 8px;
-  border-radius: 4px;
+  padding: 8px 10px 8px 32px;
+  border-radius: 6px;
   font-size: 0.75rem;
   outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.dropdown-search-field::placeholder {
+  color: #8e8e9b;
 }
 .dropdown-search-field:focus {
   border-color: #34d399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.16);
 }
 .dropdown-options-viewport {
   overflow-y: auto;
@@ -424,11 +467,29 @@ const chartOptions = {
   border-radius: 3px;
 }
 
-.chart-wrapper { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
-.empty-notice { font-size: 0.8rem; color: #8e8e9b; font-style: italic; text-align: center; }
+.chart-wrapper {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-notice {
+  font-size: 0.8rem;
+  color: #8e8e9b;
+  font-style: italic;
+  text-align: center;
+}
 
 @media (max-width: 540px) {
-  .chart-header { flex-direction: column; align-items: flex-start; }
-  .searchable-dropdown { align-self: stretch; width: 100%; }
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .searchable-dropdown {
+    align-self: stretch;
+    width: 100%;
+  }
 }
 </style>

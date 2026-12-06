@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onActivated , onBeforeUnmount } from 'vue'
+import { ref, computed, onActivated, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bar } from 'vue-chartjs'
 import {
@@ -11,6 +11,15 @@ import {
   Tooltip,
   Legend
 } from 'chart.js'
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  Clock3,
+  Droplet,
+  Package,
+  Search,
+  X
+} from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -28,6 +37,11 @@ const emit = defineEmits(['toggle-product'])
 const isDropdownOpen = ref(false)
 const dropdownSearchQuery = ref('')
 const dropdownRef = ref(null)
+const isLightTheme = ref(document.documentElement.dataset.theme === 'light')
+
+const syncTheme = () => {
+  isLightTheme.value = document.documentElement.dataset.theme === 'light'
+}
 
 const handleToggle = (id) => {
   emit('toggle-product', id)
@@ -37,7 +51,7 @@ const handleToggle = (id) => {
 const filteredDropdownProducts = computed(() => {
   const query = dropdownSearchQuery.value.toLowerCase().trim()
   if (!query) return props.products
-  return props.products.filter(p => p.name.toLowerCase().includes(query))
+  return props.products.filter((p) => p.name.toLowerCase().includes(query))
 })
 
 // Close dropdown on clicking outside component frame
@@ -49,110 +63,138 @@ const handleClickOutside = (e) => {
 }
 
 onActivated(() => {
+  syncTheme()
   window.addEventListener('click', handleClickOutside)
+  window.addEventListener('app-theme-changed', syncTheme)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('click', handleClickOutside)
+  window.removeEventListener('app-theme-changed', syncTheme)
 })
 
 // Map selection into ChartJS structure
 const chartData = computed(() => {
-  const selectedData = props.selectedProducts.map(prodId => {
-    const product = props.products.find(p => String(p.id) === String(prodId))
+  const selectedData = props.selectedProducts.map((prodId) => {
+    const product = props.products.find((p) => String(p.id) === String(prodId))
     const totalUnitsSold = props.sales.reduce((sum, sale) => {
-      const matchItems = sale.items?.filter(item => String(item.product?.id) === String(prodId)) || []
+      const matchItems =
+        sale.items?.filter((item) => String(item.product?.id) === String(prodId)) || []
       return sum + matchItems.reduce((iSum, item) => iSum + (item.quantitySold || 0), 0)
     }, 0)
     return { name: product?.name || t('common.unknown'), units: totalUnitsSold }
   })
 
   return {
-    labels: selectedData.map(d => d.name),
+    labels: selectedData.map((d) => d.name),
     datasets: [
       {
         label: t('dashboard.unitsSold'),
         backgroundColor: ['#c084fc', '#a855f7', '#818cf8', '#6366f1', '#4f46e5'],
         borderRadius: 6,
-        data: selectedData.map(d => d.units)
+        data: selectedData.map((d) => d.units)
       }
     ]
   }
 })
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: { backgroundColor: '#1e1e24', titleColor: '#8e8e9b', bodyColor: '#fff' }
-  },
-  scales: {
-    x: { grid: { display: false }, ticks: { color: '#8e8e9b' } },
-    y: { grid: { color: '#2d2d34' }, ticks: { color: '#8e8e9b', precision: 0 } }
+const chartOptions = computed(() => {
+  const textColor = isLightTheme.value ? '#64748b' : '#8e8e9b'
+  const gridColor = isLightTheme.value ? '#e2e8f0' : '#2d2d34'
+
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: isLightTheme.value ? '#ffffff' : '#1e1e24',
+        titleColor: textColor,
+        bodyColor: isLightTheme.value ? '#1f2937' : '#fff',
+        borderColor: gridColor,
+        borderWidth: 1
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: textColor } },
+      y: { grid: { color: gridColor }, ticks: { color: textColor, precision: 0 } }
+    }
   }
-}
+})
 </script>
 
 <template>
   <div class="chart-card">
     <div class="chart-header">
       <h4 class="chart-title">{{ t('dashboard.comparisonTitle') }}</h4>
-      
+
       <div class="searchable-dropdown" ref="dropdownRef">
-        <button 
-          type="button" 
-          class="dropdown-trigger-btn" 
+        <button
+          type="button"
+          class="dropdown-trigger-btn"
           @click="isDropdownOpen = !isDropdownOpen"
         >
           <span>
-            {{ selectedProducts.length === 0 ? t('dashboard.selectProducts') : t('dashboard.selectedCount', { count: selectedProducts.length }) }}
+            {{
+              selectedProducts.length === 0
+                ? t('dashboard.selectProducts')
+                : t('dashboard.selectedCount', { count: selectedProducts.length })
+            }}
           </span>
           <span class="chevron-icon">▼</span>
         </button>
 
         <div v-if="isDropdownOpen" class="dropdown-popover-menu">
           <div class="dropdown-search-wrapper">
-            <input 
-              type="text" 
-              v-model="dropdownSearchQuery" 
-              class="dropdown-search-field" 
-              :placeholder="t('dashboard.filterProductsPlaceholder')" 
+            <Search :size="15" class="dropdown-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              v-model="dropdownSearchQuery"
+              class="dropdown-search-field"
+              :placeholder="t('dashboard.filterProductsPlaceholder')"
+              :aria-label="t('dashboard.filterProductsPlaceholder')"
               @click.stop
             />
           </div>
-          
+
           <div class="dropdown-options-viewport">
-            <div 
-              v-for="p in filteredDropdownProducts" 
-              :key="p.id" 
+            <div
+              v-for="p in filteredDropdownProducts"
+              :key="p.id"
               class="dropdown-option-item"
-              :class="{ 
+              :class="{
                 'option-active': selectedProducts.includes(p.id),
                 'option-disabled': !selectedProducts.includes(p.id) && selectedProducts.length >= 5
               }"
               @click="handleToggle(p.id)"
             >
-              <span class="checkbox-indicator">{{ selectedProducts.includes(p.id) ? '✓' : '' }}</span>
+              <span class="checkbox-indicator">{{
+                selectedProducts.includes(p.id) ? '✓' : ''
+              }}</span>
               <span class="option-text">Description: {{ p.name }}</span>
             </div>
 
-            <div v-if="filteredDropdownProducts.length === 0 && dropdownSearchQuery" class="dropdown-empty-state">
+            <div
+              v-if="filteredDropdownProducts.length === 0 && dropdownSearchQuery"
+              class="dropdown-empty-state"
+            >
               No matching products found
             </div>
           </div>
         </div>
       </div>
     </div>
-    
+
     <div v-if="selectedProducts.length > 0" class="active-badge-container">
-      <span 
-        v-for="prodId in selectedProducts" 
+      <span
+        v-for="prodId in selectedProducts"
         :key="prodId"
         class="active-product-pill"
         @click="handleToggle(prodId)"
       >
-        {{ props.products.find(p => String(p.id) === String(prodId))?.name || t('common.unknown') }}
+        {{
+          props.products.find((p) => String(p.id) === String(prodId))?.name || t('common.unknown')
+        }}
         <span class="remove-pill-x">✕</span>
       </span>
     </div>
@@ -183,7 +225,14 @@ const chartOptions = {
   margin-bottom: 12px;
   gap: 12px;
 }
-.chart-title { margin: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #8e8e9b; letter-spacing: 0.05em; }
+.chart-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #8e8e9b;
+  letter-spacing: 0.05em;
+}
 
 /* Custom Searchable Dropdown Styles */
 .searchable-dropdown {
@@ -227,21 +276,38 @@ const chartOptions = {
   max-height: 200px;
 }
 .dropdown-search-wrapper {
-  padding: 6px;
+  position: relative;
+  padding: 8px;
   border-bottom: 1px solid #2d2d34;
+}
+.dropdown-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  color: #8e8e9b;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 .dropdown-search-field {
   width: 100%;
+  box-sizing: border-box;
   background-color: #141416;
   border: 1px solid #2d2d34;
   color: #fff;
-  padding: 6px 8px;
-  border-radius: 4px;
+  padding: 8px 10px 8px 32px;
+  border-radius: 6px;
   font-size: 0.75rem;
   outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.dropdown-search-field::placeholder {
+  color: #8e8e9b;
 }
 .dropdown-search-field:focus {
   border-color: #c084fc;
+  box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.18);
 }
 .dropdown-options-viewport {
   overflow-y: auto;
@@ -331,11 +397,28 @@ const chartOptions = {
   border-radius: 3px;
 }
 
-.chart-wrapper { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
-.empty-notice { font-size: 0.8rem; color: #8e8e9b; font-style: italic; text-align: center; }
+.chart-wrapper {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-notice {
+  font-size: 0.8rem;
+  color: #8e8e9b;
+  font-style: italic;
+  text-align: center;
+}
 
 @media (max-width: 540px) {
-  .chart-header { flex-direction: column; align-items: flex-start; }
-  .searchable-dropdown { width: 100%; }
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .searchable-dropdown {
+    width: 100%;
+  }
 }
 </style>

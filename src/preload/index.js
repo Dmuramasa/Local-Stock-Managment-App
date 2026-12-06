@@ -13,7 +13,7 @@ const storeAPI = {
   getProducts: () => ipcRenderer.invoke('products:get-all'), // Renamed to match Vue call
   getAllProducts: () => ipcRenderer.invoke('products:get-all'), // Kept for safety
   getOneProduct: (lookupData) => ipcRenderer.invoke('products:get-one', lookupData),
-  updateProduct: ( updateData) => ipcRenderer.invoke('products:update',  updateData ),
+  updateProduct: (updateData) => ipcRenderer.invoke('products:update', updateData),
   deleteProduct: (id) => ipcRenderer.invoke('products:delete', id),
 
   // 📂 PRODUCT CATEGORIES METHODS
@@ -25,7 +25,7 @@ const storeAPI = {
 
   // 🍾 GLASSWARE BOTTLE METHODS
   createBottle: (bottleData) => ipcRenderer.invoke('bottles:create', bottleData),
-  getBottles: () => ipcRenderer.invoke('bottles:get-all'), 
+  getBottles: () => ipcRenderer.invoke('bottles:get-all'),
   getAllBottles: () => ipcRenderer.invoke('bottles:get-all'),
   deleteBottle: (id) => ipcRenderer.invoke('bottles:delete', id),
   updateBottle: (id, updateData) => ipcRenderer.invoke('bottles:update', { id, updateData }),
@@ -42,10 +42,15 @@ const storeAPI = {
   readAllNotifications: () => ipcRenderer.invoke('notifications:read-all'),
   deleteNotification: (id) => ipcRenderer.invoke('notifications:delete', id),
 
+  // ⚙️ SETTINGS MANAGEMENT METHODS
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+
+  saveSettings: (settings) => ipcRenderer.invoke('settings:save', settings),
+
   // 🛠️ UNIVERSAL DIRECT RUN PASSTHROUGH
   invoke: (channel, data) => ipcRenderer.invoke(channel, data),
   openImageDialog: () => ipcRenderer.invoke('dialog:openImage'),
-  readImageBase64: (filePath) => ipcRenderer.invoke('read-image-base64', filePath),
+  readImageBase64: (filePath) => ipcRenderer.invoke('read-image-base64', filePath)
 }
 
 // Safely expose these APIs to the frontend renderer process

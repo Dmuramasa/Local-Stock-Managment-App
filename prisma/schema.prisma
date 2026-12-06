@@ -97,3 +97,9 @@ model Notification {
   bottle    Bottle?  @relation(fields: [bottleId], references: [id], onDelete: Cascade)
 }
 
+model Setting {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String
+}
+

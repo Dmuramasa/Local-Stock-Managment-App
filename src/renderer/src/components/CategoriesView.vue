@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onActivated, computed, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Search } from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -28,7 +29,7 @@ const predefinedColors = [
   { name: 'Orange', hex: '#f97316' },
   { name: 'Red', hex: '#ef4444' },
   { name: 'Yellow', hex: '#eab308' },
-  { name: 'Teal', hex: '#14b8a6' },
+  { name: 'Teal', hex: '#14b8a6' }
 ]
 
 onActivated(async () => {
@@ -46,7 +47,7 @@ const fetchCategories = async () => {
 
 const filteredCategories = computed(() => {
   if (!searchQuery.value) return categories.value
-  return categories.value.filter(cat => 
+  return categories.value.filter((cat) =>
     cat.name.toLowerCase().includes(searchQuery.value.toLowerCase())
   )
 })
@@ -76,7 +77,7 @@ const saveCategory = async () => {
 
   try {
     let result
-    const cleanData = toRaw(formData.value) 
+    const cleanData = toRaw(formData.value)
 
     if (editingId.value) {
       result = await window.api.updateCategory(editingId.value, cleanData)
@@ -118,7 +119,9 @@ const deleteCategory = async (id) => {
 const triggerAlert = (msg, type = 'success') => {
   alertInfo.value = msg
   alertType.value = type
-  setTimeout(() => { alertInfo.value = '' }, 3000)
+  setTimeout(() => {
+    alertInfo.value = ''
+  }, 3000)
 }
 </script>
 
@@ -139,7 +142,7 @@ const triggerAlert = (msg, type = 'success') => {
 
     <div class="utility-action-bar">
       <div class="search-input-wrapper">
-        <span class="search-lens">🔍</span>
+        <Search :size="14" class="search-lens" aria-hidden="true" />
         <input
           v-model="searchQuery"
           type="text"
@@ -163,16 +166,20 @@ const triggerAlert = (msg, type = 'success') => {
           <div class="square-card-inner">
             <div class="card-text-details">
               <div class="category-meta-header">
-                <span 
+                <span
                   class="mini-category-badge"
-                  :style="{ color: category.color, borderColor: category.color, backgroundColor: category.color + '15' }"
+                  :style="{
+                    color: category.color,
+                    borderColor: category.color,
+                    backgroundColor: category.color + '15'
+                  }"
                 >
                   TAG ID: #{{ category.id }}
                 </span>
               </div>
               <p class="square-title">{{ category.name }}</p>
             </div>
-            
+
             <div class="card-actions-row">
               <button @click="openForm(category)" class="btn-action btn-edit">
                 {{ t('categories.edit') }}
@@ -216,7 +223,10 @@ const triggerAlert = (msg, type = 'success') => {
                   v-for="colorOption in predefinedColors"
                   :key="colorOption.hex"
                   type="button"
-                  :class="['color-option', { 'color-selected': formData.color === colorOption.hex }]"
+                  :class="[
+                    'color-option',
+                    { 'color-selected': formData.color === colorOption.hex }
+                  ]"
                   :style="{ backgroundColor: colorOption.hex }"
                   @click="formData.color = colorOption.hex"
                   :title="colorOption.name"
@@ -224,11 +234,14 @@ const triggerAlert = (msg, type = 'success') => {
                   <span v-if="formData.color === colorOption.hex" class="check-mark">✓</span>
                 </button>
               </div>
-              
+
               <div class="custom-color-subgroup">
                 <label class="field-label-sub">{{ t('categories.customColor') }}</label>
                 <div class="hex-input-wrapper">
-                  <div class="color-preview-swatch" :style="{ backgroundColor: formData.color }"></div>
+                  <div
+                    class="color-preview-swatch"
+                    :style="{ backgroundColor: formData.color }"
+                  ></div>
                   <input
                     v-model="formData.color"
                     type="text"
@@ -261,7 +274,7 @@ const triggerAlert = (msg, type = 'success') => {
   background-color: #0f0f11;
   color: #f4f4f7;
   padding: 20px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -313,7 +326,6 @@ const triggerAlert = (msg, type = 'success') => {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 11px;
   color: #8e8e9b;
 }
 
@@ -691,10 +703,14 @@ const triggerAlert = (msg, type = 'success') => {
 }
 
 /* CSS Animations transitions definitions */
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+.fade-enter-active,
+.fade-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
-.fade-enter-from, .fade-leave-to {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
   transform: translateY(8px);
 }

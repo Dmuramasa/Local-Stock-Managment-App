@@ -9,20 +9,25 @@ import { registerAuthHandlers } from '../../electron/ipc/authIPC.js'
 import { registerBottleHandlers } from '../../electron/ipc/bottleIPC.js'
 import { registerCategoryHandlers } from '../../electron/ipc/categoryIPC.js'
 import { setupDashboardIPCs } from '../../electron/ipc/dashboardIpc.js'
-import {registerNotificationHandlers} from '../../electron/ipc/notificationIPC.js' 
+import { registerNotificationHandlers } from '../../electron/ipc/notificationIPC.js'
+import { registerSettingsHandlers } from '../../electron/ipc/settingsIPC.js'
 
 function createWindow() {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1280,
+    height: 900,
+    minWidth: 1050,
+    minHeight: 700,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join('C:\\Users\\User\\Desktop\\projects\\my-store-tracker\\out\\preload\\index.mjs'),
-      sandbox: false
-    }
+    preload: join(__dirname, '../preload/index.mjs'),
+    sandbox: false,
+    contextIsolation: true,
+    nodeIntegration: false
+}
   })
 
   mainWindow.on('ready-to-show', () => {
@@ -49,6 +54,7 @@ function createWindow() {
   registerCategoryHandlers()
   setupDashboardIPCs()
   registerNotificationHandlers()
+  registerSettingsHandlers()
 }
 
 // This method will be called when Electron has finished initialization
@@ -68,15 +74,15 @@ app.whenReady().then(() => {
       if (!filePath || !fs.existsSync(filePath)) {
         return { success: false, error: 'File does not exist' }
       }
-      
+
       const fileBuffer = fs.readFileSync(filePath)
       let extensionName = extname(filePath).replace('.', '').toLowerCase()
-      
+
       // Normalize safe mime types (e.g., jpg -> jpeg)
       if (extensionName === 'jpg') extensionName = 'jpeg'
-      
+
       const base64Image = `data:image/${extensionName};base64,${fileBuffer.toString('base64')}`
-      
+
       return {
         success: true,
         data: base64Image
@@ -91,9 +97,7 @@ app.whenReady().then(() => {
     const result = await dialog.showOpenDialog({
       title: 'Select Product Reference Image',
       properties: ['openFile'],
-      filters: [
-        { name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg'] }
-      ]
+      filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'svg'] }]
     })
 
     // If the user cancelled the dialog, return failure cleanly
@@ -111,7 +115,7 @@ app.whenReady().then(() => {
 
       return {
         success: true,
-        filePath: filePath,    // This goes into your database
+        filePath: filePath, // This goes into your database
         previewUrl: base64Image // This is used by your Vue <img> src tag
       }
     } catch (err) {

@@ -110,6 +110,7 @@ const loadSettings = async () => {
 
   try {
     const response = await window.api.getSettings()
+    console.log('Database settings response:', response)
 
     if (!response?.success) {
       throw new Error(response?.error || 'Could not load database settings')

@@ -80,9 +80,16 @@ Generate sample inventory, sales, and low-stock notifications:
 
 ```bash
 npm run seed:mock
+# or
+npm run reset:mock
 ```
 
-The script uses the project's `dev.db` by default and can be pointed at another SQLite database with `MOCK_DATABASE_URL`. It can be run repeatedly without duplicating its sample records.
+The script uses the project's `dev.db` by default and can be pointed at another SQLite database with `MOCK_DATABASE_URL`. Re-running it replaces the previous database contents with the clean mock dataset.
+
+The mock seed script performs a full database reset first. It removes users, settings, categories, products, bottles, sales, sale items, and notifications, then recreates clean mock inventory data plus the default admin account:
+
+- Username: `admin`
+- Password: `admin123`
 
 ## Run the App
 

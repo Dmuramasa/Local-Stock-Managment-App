@@ -262,7 +262,7 @@ html[data-theme='light'] .details-modal-card {
   color: #1f2937;
 }
 
-html[data-theme='light'] .catalog-container .form-control-search,
+html[data-theme='light'] .catalog-container .search-box .form-control-search,
 html[data-theme='light'] .catalog-container .form-control-input,
 html[data-theme='light'] .catalog-container .form-select-filter,
 html[data-theme='light'] .catalog-container .dropdown-search-input,
@@ -280,6 +280,19 @@ html[data-theme='light'] .form-card .dropdown-search-input {
   background-color: #f1f3f6 !important;
   border-color: #cbd5e1 !important;
   color: #1f2937 !important;
+}
+
+html[data-theme='light'] .catalog-container input::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme='light'] .catalog-container .dropdown-search-wrapper {
+  background-color: #ffffff !important;
+}
+
+html[data-theme='light'] .catalog-container .multiplier-badge {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
 }
 
 html[data-theme='light'] .catalog-container .btn-action-add {

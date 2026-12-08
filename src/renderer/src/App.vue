@@ -9,6 +9,7 @@ import GlasswareView from './components/GlasswareView.vue';
 import CategoryView from './components/CategoriesView.vue';
 import NotificationsView from './components/NotificationsView.vue';
 import SettingsView from './components/SettingsView.vue';
+import LogIn from './components/LogIn.vue';
 
 import {
   ShoppingCart,
@@ -23,6 +24,7 @@ import {
   Check,
   Sun,
   Moon,
+  LogOut,
 } from 'lucide-vue-next';
 
 const { t, locale } = useI18n();
@@ -50,6 +52,20 @@ applyTheme(theme.value);
 const currentView = ref('pos');
 const hasUnreadNotifications = ref(false);
 const isLangDropdownOpen = ref(false);
+const AUTH_SESSION_KEY = 'app-auth-session';
+const storedSession = sessionStorage.getItem(AUTH_SESSION_KEY);
+const currentUser = ref(
+  storedSession
+    ? (() => {
+        try {
+          return JSON.parse(storedSession);
+        } catch {
+          sessionStorage.removeItem(AUTH_SESSION_KEY);
+          return null;
+        }
+      })()
+    : null
+);
 
 let pollingInterval = null;
 
@@ -89,6 +105,23 @@ const closeDropdownOnOuterClick = (e) => {
   }
 };
 
+const handleLoginSuccess = (user) => {
+  currentUser.value = user;
+  sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(user));
+  currentView.value = 'pos';
+  checkNotifications();
+};
+
+const handleLogout = () => {
+  currentUser.value = null;
+  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  isLangDropdownOpen.value = false;
+  if (pollingInterval) {
+    clearInterval(pollingInterval);
+    pollingInterval = null;
+  }
+};
+
 const checkNotifications = async () => {
   try {
     const response = await window.api.getNotifications(false);
@@ -102,12 +135,13 @@ const checkNotifications = async () => {
 };
 
 onMounted(() => {
-  checkNotifications();
+  if (currentUser.value) {
+    checkNotifications();
+    pollingInterval = setInterval(checkNotifications, 10000);
+  }
 
   window.addEventListener('click', closeDropdownOnOuterClick);
   systemTheme.addEventListener('change', handleSystemThemeChange);
-
-  pollingInterval = setInterval(checkNotifications, 10000);
 });
 
 const handleSystemThemeChange = (event) => {
@@ -127,7 +161,10 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <LogIn v-if="!currentUser" @login-success="handleLoginSuccess" />
+
   <div
+    v-else
     class="app-layout"
     :class="{ 'pos-screen-layout': currentView === 'pos' }"
   >
@@ -309,17 +346,27 @@ onUnmounted(() => {
 
         <!-- User Profile -->
         <div class="user-profile-row">
-          <div class="avatar">A</div>
+          <div class="avatar">{{ currentUser?.username?.charAt(0).toUpperCase() || 'A' }}</div>
 
           <div class="profile-info">
             <p class="profile-name">
-              {{ t('sidebar.admin') }}
+              {{ currentUser?.username || t('sidebar.admin') }}
             </p>
 
             <span class="profile-role">
-              {{ t('sidebar.cashier') }}
+              Administrator
             </span>
           </div>
+
+          <button
+            type="button"
+            class="logout-button"
+            title="Log out"
+            aria-label="Log out"
+            @click="handleLogout"
+          >
+            <LogOut :size="17" :stroke-width="1.8" />
+          </button>
         </div>
       </footer>
     </aside>
@@ -369,7 +416,7 @@ onUnmounted(() => {
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 24px 16px;
   user-select: none;
   box-sizing: border-box;
@@ -378,9 +425,17 @@ onUnmounted(() => {
 }
 
 .sidebar-top {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 28px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sidebar-top::-webkit-scrollbar {
+  display: none;
 }
 
 .brand-container {
@@ -481,8 +536,10 @@ onUnmounted(() => {
 }
 
 .sidebar-footer {
+  flex: 0 0 auto;
   border-top: 1px solid var(--border-color);
   padding-top: 20px;
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -508,6 +565,31 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   padding-left: 4px;
+}
+
+.logout-button {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-item-hover);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.logout-button:hover {
+  color: #ef4444;
+  background: var(--bg-item-active);
+  border-color: #ef4444;
 }
 
 .language-switcher-dropdown {

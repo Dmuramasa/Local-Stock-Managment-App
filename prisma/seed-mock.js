@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const databaseUrl =
   process.env.MOCK_DATABASE_URL || `file:${resolve(process.cwd(), 'dev.db')}`;
@@ -226,6 +227,31 @@ async function seedMockData() {
   createdAtBase.setUTCMonth(createdAtBase.getUTCMonth() - 1);
 
   await prisma.$transaction(async (tx) => {
+    await tx.saleItem.deleteMany();
+    await tx.notification.deleteMany();
+    await tx.sale.deleteMany();
+    await tx.product.deleteMany();
+    await tx.bottle.deleteMany();
+    await tx.category.deleteMany();
+    await tx.setting.deleteMany();
+    await tx.user.deleteMany();
+    await tx.$executeRawUnsafe('DELETE FROM sqlite_sequence');
+
+    await tx.setting.createMany({
+      data: [
+        { key: 'alcohol_price_per_liter', value: '1200' },
+        { key: 'default_oil_percentage', value: '20' },
+        { key: 'alcohol_stock_ml', value: '10000' },
+      ],
+    });
+
+    await tx.user.create({
+      data: {
+        username: 'admin',
+        password: await bcrypt.hash('admin123', 10),
+      },
+    });
+
     const categories = new Map();
     for (const category of categoryData) {
       const saved = await tx.category.upsert({

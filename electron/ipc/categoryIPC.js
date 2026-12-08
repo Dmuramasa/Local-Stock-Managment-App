@@ -32,7 +32,7 @@ export function registerCategoryHandlers() {
         orderBy: { name: 'asc' }
       })
 
-      console.log('Retrieved categories:', categories); // Debugging log
+      // console.log('Retrieved categories:', categories); // Debugging log
       return safeReply({ success: true, data: categories })
     } catch (error) {
       return { success: false, error: String(error.message || error) }

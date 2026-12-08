@@ -560,7 +560,7 @@ onActivated(() => {
   border-radius: 8px;
   padding: 10px 12px 10px 36px;
   font-size: 0.85rem;
-  color: #ffffff;
+  color: var(--text-primary);
   outline: none;
 }
 .filter-controls-group {
@@ -633,7 +633,7 @@ onActivated(() => {
   padding: 10px;
   border-bottom: 1px solid var(--border-subtle);
   position: relative;
-  background-color: #1a1a1f;
+  background-color: var(--bg-card);
 }
 .panel-search-icon {
   position: absolute;

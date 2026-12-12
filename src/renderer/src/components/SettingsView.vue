@@ -195,6 +195,8 @@ const saveSettings = async () => {
       changedSettings
     )
 
+    console.log('Settings save response:', response)
+
     if (!response?.success) {
       throw new Error(response?.error || 'Could not save settings')
     }

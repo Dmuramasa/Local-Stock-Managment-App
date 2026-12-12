@@ -521,7 +521,10 @@ const addItemToBasket = () => {
 
     if (!bottle) return
 
-    unitPrice = isFreeSale.value ? 0 : Number(bottle.baseRetailPrice || 0)
+    unitPrice = isFreeSale.value
+      ? 0
+      : Number(bottle.baseRetailPrice || 0) *
+        Number(product.priceMultiplier || 1)
 
     incomingVolume = Number(bottle.capacityMl) * quantity.value
   }

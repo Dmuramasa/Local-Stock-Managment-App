@@ -41,7 +41,7 @@ export function registerBottleHandlers() {
         orderBy: { capacityMl: 'asc' }
       })
 
-      console.log('Retrieved bottles:', bottles); // Debugging log
+      // console.log('Retrieved bottles:', bottles); // Debugging log
 
       return { success: true, data: JSON.parse(JSON.stringify(bottles)) }
     } catch (error) {

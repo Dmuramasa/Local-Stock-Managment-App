@@ -114,6 +114,7 @@ export function registerSettingsHandlers() {
 
       // Return the updated settings
       const updatedSettings = await getSettings()
+      console.log('Settings saved successfully:', updatedSettings)
 
       return {
         success: true,
